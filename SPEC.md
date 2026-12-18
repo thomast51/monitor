@@ -160,7 +160,7 @@ POP                     Pop the focused panel out into its own window
 - Not done: migration (no good free bilateral source), live AIS ships (needs a free AISStream.io key)
 
 ### Phase 4: Workbench: done
-- Drawing tools on statistics charts (Workbench, Compare, Country): trend line with change and %, horizontal and vertical lines, zones, notes; stored in data space per chart, for the session
+- Pen over the whole window (replaced the per-chart tools on statistics charts): D on/off, Shift+D erase, colours, widths, undo; per window, not saved. Stock charts keep KLineChart's tools
 - Workbench panel: metric A and optional B × countries × Line / Indexed / Stacked / Bar / Scatter (dot area by population, log X), copy data as CSV
 - Night edition: one palette swapped for CSS, charts, stock chart and globe; NIGHT / DAY commands and a top-bar toggle
 

@@ -144,7 +144,7 @@ export function CountryPanel() {
         <div className="section-title">
           {metric?.label} <span className="muted">· vs world median</span>
         </div>
-        {chart ? <EChart option={chart} className="chart chart-md" drawKey={`country:${focus}:${metricCode}`} formatY={(v) => fmtValue(v, metric?.unit)} /> : <div className="chart chart-md"><Loader label={`Loading ${metric?.label ?? "data"}…`} /></div>}
+        {chart ? <EChart option={chart} className="chart chart-md" /> : <div className="chart chart-md"><Loader label={`Loading ${metric?.label ?? "data"}…`} /></div>}
       </section>
 
       <section className="notes">

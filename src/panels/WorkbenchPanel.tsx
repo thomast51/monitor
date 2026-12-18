@@ -180,8 +180,6 @@ export function WorkbenchPanel() {
             <EChart
               option={built.option}
               className="chart wb-chart"
-              drawKey={`wb:${kind}:${codeA}:${codeB}:${log ? "log" : "lin"}`}
-              formatY={(v) => fmtValue(v, kind === "indexed" ? "index" : kind === "scatter" ? B?.unit : A?.unit)}
             />
           </>
         ) : null}

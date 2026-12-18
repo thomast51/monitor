@@ -32,7 +32,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
 - **Workbench** (Analysis layout): pick metric A (and B), countries and a chart type: Line (B on a right axis), Indexed (first year = 100), Stacked, Bar (latest value) or Scatter (A across, B up, one dot per country). "Copy data" puts the chart's numbers on the clipboard as CSV.
-- **Drawing on statistics charts**: hover the Workbench, Compare or Country chart for the tool strip at its top right: trend line (shows the change and %), horizontal line, vertical line, zone, note. Click a drawing to select it, Delete removes it. Drawings stay with that chart (metric and type) while the app runs.
+- **Pen**: press `D` (or the Pen button in the top bar) to draw anywhere in the window, over any panel. Colours 1–6 or the rainbow swatch for any colour, three widths, `Ctrl+Z` undo, `D` or `Esc` to stop (the drawing stays), `Shift+D` erases everything. Each window, pop-outs included, has its own drawings; nothing is saved. Stock charts keep their own drawing tools in the Chart panel's left rail.
 - **Night edition**: the Night/Day button in the top bar, or `NIGHT` / `DAY`.
 - **Flows**: the globe's Layers button toggles shipping lanes, chokepoints, crude oil, LNG, trade (of the focused country) and undersea cables. The Flows panel holds the tables behind them; clicking a row selects the countries, so the News panel follows. Hover an arc for its value.
 - **Markets**

@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { useTick } from "../lib/hooks";
 import { useStore } from "../state/store";
+import { PEN_STATE, PEN_TOGGLE } from "./InkOverlay";
 import { countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
 import { applyLayout, LAYOUTS } from "../workspace/dock";
@@ -74,6 +76,7 @@ export function Dateline() {
           </button>
         ))}
       </div>
+      <PenButton />
       <ThemeToggle />
       <button className="dl-command" onClick={() => window.dispatchEvent(new Event("monitor:command"))}>
         Command <kbd>Ctrl K</kbd>
@@ -92,6 +95,24 @@ function ThemeToggle() {
       onClick={() => useStore.getState().setTheme(night ? "day" : "night")}
     >
       {night ? "Day" : "Night"}
+    </button>
+  );
+}
+
+function PenButton() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const f = (e: Event) => setOn((e as CustomEvent<boolean>).detail);
+    window.addEventListener(PEN_STATE, f);
+    return () => window.removeEventListener(PEN_STATE, f);
+  }, []);
+  return (
+    <button
+      className={"dl-theme dl-pen" + (on ? " on" : "")}
+      title="Pen: draw anywhere (D). Shift+D erases everything."
+      onClick={() => window.dispatchEvent(new Event(PEN_TOGGLE))}
+    >
+      Pen <kbd>D</kbd>
     </button>
   );
 }

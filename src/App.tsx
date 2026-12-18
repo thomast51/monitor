@@ -6,6 +6,7 @@ import { PANELS, type PanelKind } from "./workspace/panels";
 import { announcePopInOnClose, listenForPopIn } from "./workspace/dock";
 import { useStore } from "./state/store";
 import { PanelBoundary } from "./components/PanelBoundary";
+import { InkOverlay } from "./components/InkOverlay";
 import { applyPalette } from "./lib/color";
 import { applyGlobeTheme } from "./globe/engine";
 
@@ -30,6 +31,7 @@ export function MainApp() {
         <Workspace />
       </main>
       <CommandBar />
+      <InkOverlay />
     </div>
   );
 }
@@ -53,6 +55,7 @@ export function PopoutApp({ kind }: { kind: PanelKind }) {
           <C key={theme} />
         </PanelBoundary>
       </main>
+      <InkOverlay />
     </div>
   );
 }

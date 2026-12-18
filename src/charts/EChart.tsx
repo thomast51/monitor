@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as echarts from "echarts";
 import * as C from "../lib/color";
-import { DrawLayer } from "./DrawLayer";
 
 const MONO = "'IBM Plex Mono', monospace";
 const SANS = "'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif";
@@ -49,19 +48,7 @@ function themeName(): string {
   return name;
 }
 
-export function EChart({
-  option,
-  className,
-  drawKey,
-  formatY,
-}: {
-  option: echarts.EChartsOption;
-  className?: string;
-  /** Enables the drawing tools; drawings are kept per key for the session. */
-  drawKey?: string;
-  /** Formats values in drawing labels. */
-  formatY?: (v: number) => string;
-}) {
+export function EChart({ option, className }: { option: echarts.EChartsOption; className?: string }) {
   const el = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<echarts.ECharts | null>(null);
 
@@ -86,7 +73,6 @@ export function EChart({
     <div className={className ?? "chart"}>
       <div className="echart-inner">
         <div ref={el} className="echart-canvas" />
-        {drawKey && <DrawLayer chart={chart} drawKey={drawKey} formatY={formatY} />}
       </div>
     </div>
   );

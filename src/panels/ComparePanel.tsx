@@ -131,8 +131,6 @@ export function ComparePanel() {
             <EChart
               option={option}
               className="chart chart-fill"
-              drawKey={`compare:${metricCode}:${type}`}
-              formatY={(v) => fmtValue(v, metric?.unit)}
             />
           )}
           <table className="grid-table">
