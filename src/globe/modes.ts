@@ -70,6 +70,11 @@ function patterns() {
   return newsPatterns;
 }
 
+/** Whether a text mentions the country (same rules as the news heat map). */
+export function mentions(iso3: string, text: string) {
+  return patterns().find((p) => p.iso === iso3)?.parts.some((r) => r.test(text)) ?? false;
+}
+
 /** Stories per country in the current wire (title + summary). */
 export function newsCounts(items: { title: string; summary: string }[]) {
   const counts = new Map<string, { n: number; top: string }>();

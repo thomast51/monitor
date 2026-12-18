@@ -81,6 +81,7 @@ export interface Actions {
   setTheme: (t: Theme) => void;
   setWorkbench: (patch: Partial<WorkbenchConfig>) => void;
   setGlobeMode: (m: GlobeMode, opts?: { period?: Period; exposure?: string }) => void;
+  setMarketPeriod: (p: Period) => void;
   setSymbol: (symbol: string) => void;
   addFavourite: (symbol: string, label?: string) => void;
   removeFavourite: (symbol: string) => void;
@@ -115,6 +116,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
 
   // Picking a statistic puts the globe back on statistics.
   setMetric: (metric) => set({ metric, globeMode: "metric" }),
+  setMarketPeriod: (marketPeriod) => set({ marketPeriod }),
   setGlobeMode: (globeMode, opts) =>
     set({
       globeMode,

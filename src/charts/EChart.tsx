@@ -48,9 +48,19 @@ function themeName(): string {
   return name;
 }
 
-export function EChart({ option, className }: { option: echarts.EChartsOption; className?: string }) {
+type Handlers = Record<string, (p: { data?: unknown }) => void>;
+
+export function EChart({ option, className, onEvents }: { option: echarts.EChartsOption; className?: string; onEvents?: Handlers }) {
   const el = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<echarts.ECharts | null>(null);
+
+  useEffect(() => {
+    if (!chart || !onEvents) return;
+    for (const [name, fn] of Object.entries(onEvents)) chart.on(name, fn as never);
+    return () => {
+      for (const [name, fn] of Object.entries(onEvents)) chart.off(name, fn as never);
+    };
+  }, [chart, onEvents]);
 
   useEffect(() => {
     if (!el.current) return;

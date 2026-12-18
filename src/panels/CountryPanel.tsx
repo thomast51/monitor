@@ -10,6 +10,7 @@ import { fmtAxis, fmtValue } from "../lib/format";
 import { GRAPHITE, INK, VERMILION } from "../lib/color";
 import { EChart } from "../charts/EChart";
 import { Loader } from "../components/Loader";
+import { CountryDossier } from "./CountryDossier";
 
 /** Rank of a country among all countries for an indicator's latest values. */
 function rankOf(d: IndicatorData, iso: string): [number, number] | null {
@@ -146,6 +147,8 @@ export function CountryPanel() {
         </div>
         {chart ? <EChart option={chart} className="chart chart-md" /> : <div className="chart chart-md"><Loader label={`Loading ${metric?.label ?? "data"}…`} /></div>}
       </section>
+
+      <CountryDossier iso3={focus} />
 
       <section className="notes">
         <div className="section-title">Notes</div>

@@ -28,6 +28,7 @@ const PANEL_WORDS: Record<string, PanelKind> = {
   WATCHLIST: "watchlist", WATCH: "watchlist", CHART: "chart", PRICE: "chart", QUOTE: "quote",
   FLOWS: "flows", WORKBENCH: "workbench", WB: "workbench", BUILDER: "workbench",
   YIELDS: "yields", CURVE: "yields", RATES: "yields", CALENDAR: "calendar", CAL: "calendar",
+  SECTORS: "sectors", HEATMAP: "sectors", CORRELATION: "correlation", CORR: "correlation",
 };
 
 /** Words after FLOWS that name a layer. */

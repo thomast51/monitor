@@ -10,6 +10,7 @@
     "core:window:allow-set-focus",
     "core:window:allow-set-title",
     "core:webview:allow-create-webview-window",
-    "opener:default"
+    "opener:default",
+    "opener:allow-reveal-item-in-dir"
   ]
 }

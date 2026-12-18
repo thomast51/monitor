@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTick } from "../lib/hooks";
 import { useStore } from "../state/store";
 import { PEN_STATE, PEN_TOGGLE } from "./InkOverlay";
+import { SNAP } from "./Snapshot";
 import { countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
 import { applyLayout, LAYOUTS } from "../workspace/dock";
@@ -77,6 +78,9 @@ export function Dateline() {
         ))}
       </div>
       <PenButton />
+      <button className="dl-theme" title="Save this window as a PNG in Pictures\\Monitor (Ctrl+Shift+S)" onClick={() => window.dispatchEvent(new Event(SNAP))}>
+        Snap
+      </button>
       <ThemeToggle />
       <button className="dl-command" onClick={() => window.dispatchEvent(new Event("monitor:command"))}>
         Command <kbd>Ctrl K</kbd>

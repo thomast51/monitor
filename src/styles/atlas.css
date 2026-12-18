@@ -552,7 +552,7 @@ label.check input { accent-color: var(--ink); margin: 0; }
 
 /* ---------- Charts ---------- */
 .echart-inner { position: relative; width: 100%; height: 100%; }
-.echart-canvas { position: absolute; inset: 0; }
+.echart-canvas { position: absolute !important; inset: 0; } /* ECharts may write position: relative inline */
 
 /* ---------- Pen (ink over the whole window) ---------- */
 .ink-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 900; pointer-events: none; }
@@ -652,3 +652,39 @@ label.check input { accent-color: var(--ink); margin: 0; }
 .cal-title { font: 13px var(--sans); }
 .cal-title em { display: block; font: italic 12px var(--serif); color: var(--graphite); }
 .cal-ev.fed .cal-title { font-weight: 600; }
+
+/* ---------- Sectors ---------- */
+.sectors-body { padding: 4px 14px 16px; }
+.sector-lead { font-size: 12px; margin-left: auto; }
+.sector-lead b { color: var(--ink); font-weight: 600; }
+.sector-map { height: 300px; }
+.sector-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 2px; }
+.sector-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; text-align: left; border: 0; padding: 6px 7px; cursor: pointer; min-height: 48px; border-radius: 0; }
+.sector-tile:hover { outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+.st-name { font: 600 11.5px var(--cond); grid-column: 1 / 3; line-height: 1.2; }
+.st-sym { font: 10px var(--mono); opacity: 0.75; align-self: end; }
+.st-val { font: 500 12.5px var(--mono); align-self: end; }
+
+/* ---------- Correlation ---------- */
+.correlation-body { padding: 4px 14px 16px; }
+.corr-map { height: 540px; }
+.corr-chart { height: 200px; }
+.corr-pair .section-title { margin-top: 10px; }
+
+/* ---------- Country dossier ---------- */
+.dossier .section-title.sub { margin-top: 12px; }
+.dossier-mkts tr.clickable { cursor: pointer; }
+.dossier-mkts tr.clickable:hover td { background: var(--paper-2); }
+.dossier-mkts th { font: 600 9.5px var(--cond); letter-spacing: 0.08em; color: var(--graphite); text-align: right; }
+td.up { color: var(--teal); }
+td.down { color: var(--vermilion); }
+.dossier-partners { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dp-head { font: 600 12px var(--cond); text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--ink); padding-bottom: 2px; }
+.dossier-partners ol { list-style: none; margin: 0; padding: 0; }
+.dossier-partners li { display: flex; justify-content: space-between; font: 13px var(--sans); padding: 3px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+.dossier-partners li:hover span:first-child { color: var(--vermilion); }
+
+/* ---------- Snapshot ---------- */
+.snap-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px; align-items: center; background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-top: 3px solid var(--vermilion); padding: 8px 10px 8px 14px; font: 13px var(--sans); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+.snap-toast .link { font-weight: 600; }
+.snap-x { border: 0; background: none; font-size: 16px; cursor: pointer; color: var(--graphite); padding: 0 4px; }

@@ -1,6 +1,7 @@
 mod cache;
 mod flows;
 mod macro_data;
+mod snapshot;
 mod markets;
 mod news;
 mod wiki;
@@ -71,6 +72,8 @@ pub fn run() {
             flows::flow_geo,
             flows::trade_flows,
             flows::commodity_exporters,
+            flows::country_products,
+            snapshot::snapshot,
             markets::market_perf,
             macro_data::treasury_yields,
             macro_data::econ_calendar,

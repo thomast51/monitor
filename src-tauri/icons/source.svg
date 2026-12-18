@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" fill="#F2ECE1"/>
-  <g fill="none" stroke="#161513" stroke-width="22">
-    <circle cx="512" cy="512" r="330"/>
-    <ellipse cx="512" cy="512" rx="150" ry="330"/>
-    <line x1="182" y1="512" x2="842" y2="512"/>
-    <path d="M222 360 Q512 410 802 360"/>
-    <path d="M222 664 Q512 614 802 664"/>
+  <!-- Borderless: no plate, the globe is the icon; corners stay transparent. -->
+  <circle cx="512" cy="512" r="482" fill="#F2ECE1"/>
+  <g fill="none" stroke="#161513" stroke-width="30">
+    <ellipse cx="512" cy="512" rx="220" ry="482"/>
+    <line x1="30" y1="512" x2="994" y2="512"/>
+    <path d="M84 290 Q512 363 940 290"/>
+    <path d="M84 734 Q512 661 940 734"/>
   </g>
-  <path d="M512 182 A330 330 0 0 1 512 842" fill="none" stroke="#C8361E" stroke-width="34"/>
-  <circle cx="662" cy="420" r="26" fill="#C8361E"/>
+  <circle cx="512" cy="512" r="482" fill="none" stroke="#161513" stroke-width="36"/>
+  <path d="M512 30 A482 482 0 0 1 512 994" fill="none" stroke="#C8361E" stroke-width="50"/>
+  <circle cx="731" cy="378" r="40" fill="#C8361E"/>
 </svg>

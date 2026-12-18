@@ -25,7 +25,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
   - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
   - `OPEN WORKBENCH`, `NIGHT`, `DAY`
-  - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`
+  - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`, `OPEN SECTORS`, `OPEN CORR`
 - **Globe**
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
@@ -42,6 +42,10 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **Commodity quotes** (CL=F, NG=F, GC=F, HG=F, ZW=F, KC=F, …) end with "Who depends on it": the countries whose exports rest most on that commodity, by share or by value (UN Comtrade).
 - **Yield curve** (Markets layout, behind the globe): US Treasury curve today against a month and a year ago, the 10Y−2Y and 10Y−3M spreads over two years, inversion flagged.
 - **Calendar** (Markets layout, behind the quote): Fed rate decisions, BEA and Census releases, and the next earnings of the stocks in the watchlist (click one to open its quote). CPI and jobs-report dates are missing because BLS blocks automated requests.
+- **Sectors** (Markets layout, next to the chart): S&P 500 sectors as a map sized by index weight, plus 24 industries and 10 benchmarks, coloured by change over 1D to 1Y (the period is shared with the globe's market modes). Click a tile to chart it.
+- **Correlation** (Markets layout, next to the chart): how the watchlist's daily returns move together over 3M, 6M or 1Y, grouped by similarity or in watchlist order. Click a square to compare the two lines, indexed to 100.
+- **Country dossier** (Country panel, "Markets and trade"): the country's stock market fund and currency over 1D to 1Y, its top exports by product, its main customers and suppliers, and the current headlines that mention it.
+- **Snapshot**: `Ctrl+Shift+S` or Snap in the top bar saves the window as a PNG in Pictures\Monitor, pen drawings included. Works in pop-out windows too.
 - **Night edition**: the Night/Day button in the top bar, or `NIGHT` / `DAY`.
 - **Flows**: the globe's Layers button toggles shipping lanes, chokepoints, crude oil, LNG, trade (of the focused country) and undersea cables. The Flows panel holds the tables behind them; clicking a row selects the countries, so the News panel follows. Hover an arc for its value.
 - **Markets**
@@ -61,8 +65,8 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 ## Layout
 
 ```
-src-tauri/src/   Rust: worldbank.rs, wiki.rs, news.rs, markets.rs, flows.rs, macro_data.rs, cache.rs, lib.rs
-src/panels/      Globe, Country, Compare, Ranking, News, Chart, Quote, Watchlist, Flows, Workbench, Yields, Calendar
+src-tauri/src/   Rust: worldbank.rs, wiki.rs, news.rs, markets.rs, flows.rs, macro_data.rs, snapshot.rs, cache.rs, lib.rs
+src/panels/      Globe, Country, Compare, Ranking, News, Chart, Quote, Watchlist, Flows, Workbench, Yields, Calendar, Sectors, Correlation
 src/globe/       shared globe engine, flow layers, live modes
 src/command/     command bar parser and actions
 src/workspace/   dockview layout, pop-out windows

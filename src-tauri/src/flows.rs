@@ -324,3 +324,59 @@ pub async fn commodity_exporters(state: tauri::State<'_, AppState>, hs: String) 
     }
     Ok(out)
 }
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ProductRow {
+    /// HS chapter (two digits).
+    pub code: String,
+    pub desc: String,
+    pub value: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Products {
+    pub year: i32,
+    /// All goods exports.
+    pub total: f64,
+    /// Largest chapters first.
+    pub rows: Vec<ProductRow>,
+}
+
+/// A country's exports by HS chapter, from the newest of the last three years.
+#[tauri::command]
+pub async fn country_products(state: tauri::State<'_, AppState>, reporter: u32) -> Result<Products, String> {
+    let key = format!("products-{reporter}");
+    if let Some(hit) = state.cache.get::<Products>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    let this_year = chrono::Utc::now().year();
+    let mut last_err = None;
+    for year in [this_year - 1, this_year - 2, this_year - 3] {
+        let q = format!(
+            "reporterCode={reporter}&period={year}&cmdCode=AG2&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true"
+        );
+        match comtrade(&state, &q).await {
+            Ok(raw) if !raw.is_empty() => {
+                let mut rows: Vec<ProductRow> = raw
+                    .iter()
+                    .filter_map(|r| {
+                        Some(ProductRow {
+                            code: r["cmdCode"].as_str()?.to_string(),
+                            desc: r["cmdDesc"].as_str().unwrap_or("").to_string(),
+                            value: r["primaryValue"].as_f64()?,
+                        })
+                    })
+                    .filter(|r| r.code.len() == 2 && r.value > 0.0)
+                    .collect();
+                rows.sort_by(|a, b| b.value.total_cmp(&a.value));
+                let total = rows.iter().map(|r| r.value).sum();
+                let out = Products { year, total, rows };
+                state.cache.put(&key, &out, true).await;
+                return Ok(out);
+            }
+            Ok(_) => {}
+            Err(e) => last_err = Some(e),
+        }
+    }
+    Err(last_err.unwrap_or_else(|| "No recent export data reported".into()))
+}

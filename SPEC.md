@@ -127,7 +127,7 @@ GDP FRA                 France GDP history chart
 GDP FRA DEU ITA 2000-   Compare chart from 2000 onwards
 MAP BIRTHRATE           Colour the globe by birth rate
 MAP MARKETS 1M          Colour the globe by country stock markets (also FX, NEWS)
-OPEN YIELDS             Open the yield curve panel (also CALENDAR)
+OPEN YIELDS             Open the yield curve panel (also CALENDAR, SECTORS, CORR)
 FLOW OIL                Show the oil trade flow layer
 NEWS JPN                News filtered to Japan
 HIST EGY                Egypt history notes
@@ -174,6 +174,13 @@ POP                     Pop the focused panel out into its own window
 - Yield curve panel (Treasury): curve now / 1M / 1Y ago, 10Y−2Y and 10Y−3M spreads, inversion flag
 - Calendar panel: FOMC, BEA, Census releases, watchlist earnings
 - Dropped: live AIS ships (AISStream.io shuts down on 31 December 2026)
+
+### Phase 6: Desk tools: done
+- Sectors panel: S&P 500 sector treemap (area by approximate weight), industry and benchmark tiles, 1D to 1Y
+- Correlation panel: watchlist daily-return correlation matrix (3M / 6M / 1Y), similarity ordering, pair close-up
+- Country dossier: country fund, currency, exports by HS chapter (UN Comtrade), top partners, current headlines
+- Snapshot: Ctrl+Shift+S saves the window as PNG (WebView2 CapturePreview) in Pictures\Monitor
+- Borderless app icon (the globe without its square plate)
 
 ---
 
