@@ -205,3 +205,34 @@ export const CHOKEPOINTS: Chokepoint[] = [
 export function centroid(iso3: string): [number, number] | null {
   return BY_ISO.get(iso3)?.properties.centroid ?? null;
 }
+
+// ---------- Products (HS chapters) ----------
+
+export interface Products { year: number; total: number; rows: { code: string; desc: string; value: number }[] }
+
+/** Short names for the HS chapters that top most countries' exports. */
+export const CHAPTER: Record<string, string> = {
+  "02": "Meat", "03": "Fish and seafood", "04": "Dairy, eggs, honey", "07": "Vegetables", "08": "Fruit and nuts",
+  "09": "Coffee, tea, spices", "10": "Cereals", "12": "Oilseeds", "15": "Animal and vegetable oils", "17": "Sugar",
+  "18": "Cocoa", "22": "Beverages", "23": "Animal feed", "24": "Tobacco", "25": "Salt, stone, cement", "26": "Ores",
+  "27": "Oil, gas, coal, power", "28": "Inorganic chemicals", "29": "Organic chemicals", "30": "Pharmaceuticals",
+  "31": "Fertilisers", "33": "Perfumes and cosmetics", "38": "Chemical products", "39": "Plastics", "40": "Rubber",
+  "44": "Wood", "47": "Wood pulp", "48": "Paper", "52": "Cotton", "61": "Clothing (knit)", "62": "Clothing (woven)",
+  "64": "Footwear", "71": "Gold, gems, precious metals", "72": "Iron and steel", "73": "Iron and steel goods",
+  "74": "Copper", "75": "Nickel", "76": "Aluminium", "79": "Zinc", "81": "Other base metals", "84": "Machinery, computers",
+  "85": "Electrical equipment, electronics", "86": "Railway equipment", "87": "Vehicles and parts", "88": "Aircraft and spacecraft",
+  "89": "Ships and boats", "90": "Optical and medical instruments", "93": "Arms and ammunition", "94": "Furniture, lighting",
+  "95": "Toys and sports goods", "97": "Art and antiques", "99": "Not specified",
+};
+export const chapterName = (code: string, desc: string) =>
+  CHAPTER[code] ?? (desc.split(/[;(]/)[0].split(",").slice(0, 2).join(",").trim().slice(0, 44) || `HS ${code}`);
+
+
+/** One trade route: what `reporter` exports to (X) or imports from (M) `partner`. */
+export interface Route { reporter: string; partner: string; flow: "X" | "M" }
+
+export function routeProducts(r: Route): Promise<Products> {
+  const reporter = iso3ToCt(r.reporter), partner = iso3ToCt(r.partner);
+  if (reporter == null || partner == null) return Promise.reject(new Error("No trade code for this country"));
+  return once(`route:${reporter}:${partner}:${r.flow}`, () => invoke<Products>("route_products", { reporter, partner, flow: r.flow }));
+}

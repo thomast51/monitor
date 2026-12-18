@@ -91,6 +91,20 @@ export function GlobePanel() {
     refresh();
   }, [values, ranks, scale, selection, metric, gd.notes]);
 
+  // A trade line opens what is traded on that route, in the Flows panel.
+  useEffect(() => {
+    live.onArcClick = (a) => {
+      if (a.kind !== "exports" && a.kind !== "imports") return;
+      const s = useStore.getState();
+      s.setRoute(a.kind === "exports" ? { reporter: a.from, partner: a.to, flow: "X" } : { reporter: a.to, partner: a.from, flow: "M" });
+      s.setFlowsTab("trade");
+      openPanel("flows");
+    };
+    return () => {
+      live.onArcClick = null;
+    };
+  }, []);
+
   // In markets mode a click also charts the country's fund.
   useEffect(() => {
     live.onCountryClick =

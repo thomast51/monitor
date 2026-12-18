@@ -1,9 +1,9 @@
 // Flows: the tables behind the globe's flow layers.
 import { useCsv } from "../lib/csvExport";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useStore, type FlowsTab } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
-import { CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, type Partners } from "../lib/flows";
+import { CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, chapterName, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -146,8 +146,15 @@ function CommodityTable({ kind }: { kind: "oil" | "lng" }) {
 function TradeView() {
   const focus = useStore((s) => s.focus);
   const { data, error, loading } = useTrade(focus);
+  const route = useStore((s) => s.route);
   useCsv("flows", () =>
-    data && focus
+    route && route.reporter === focus && routeData.current
+      ? {
+          name: `route-${countryName(route.reporter)}-${route.flow === "X" ? "to" : "from"}-${countryName(route.partner)}`,
+          columns: ["hs_chapter", "product", "year", "value_usd", "share"],
+          rows: routeData.current.rows.map((r) => [r.code, chapterName(r.code, r.desc), routeData.current!.year, r.value, r.value / routeData.current!.total]),
+        }
+      : data && focus
       ? {
           name: `trade-${countryName(focus)}`,
           columns: ["direction", "partner", "iso3", "year", "value_usd", "share"],
@@ -167,16 +174,78 @@ function TradeView() {
       <p className="flows-note">
         <b>{countryName(focus)}</b>: all goods, by partner, as reported by {countryName(focus)}. UN Comtrade.
       </p>
+      {route && route.reporter === focus && <RouteCard route={route} />}
       <div className="trade-cols">
-        <PartnerList title="Exports to" p={data.exports} color={FLOW_COLORS.exports} />
-        <PartnerList title="Imports from" p={data.imports} color={FLOW_COLORS.imports} />
+        <PartnerList title="Exports to" p={data.exports} color={FLOW_COLORS.exports} flow="X" />
+        <PartnerList title="Imports from" p={data.imports} color={FLOW_COLORS.imports} flow="M" />
       </div>
     </div>
   );
 }
 
-function PartnerList({ title, p, color }: { title: string; p: Partners; color: string }) {
-  const { setSelection, flyTo } = useStore.getState();
+/** Latest products of the open route, for the CSV export. */
+const routeData: { current: Products | null } = { current: null };
+
+/** What is traded on one route, by HS chapter (UN Comtrade). */
+function RouteCard({ route }: { route: Route }) {
+  const [s, set] = useState<{ data: Products | null; error: string | null }>({ data: null, error: null });
+  const key = `${route.reporter}-${route.partner}-${route.flow}`;
+  useEffect(() => {
+    let alive = true;
+    set({ data: null, error: null });
+    routeData.current = null;
+    routeProducts(route).then(
+      (data) => {
+        if (!alive) return;
+        routeData.current = data;
+        set({ data, error: null });
+      },
+      (e) => alive && set({ data: null, error: String(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const exp = route.flow === "X";
+  const [from, to] = exp ? [route.reporter, route.partner] : [route.partner, route.reporter];
+  const color = exp ? FLOW_COLORS.exports : FLOW_COLORS.imports;
+  const d = s.data;
+  const max = d?.rows[0]?.value ?? 1;
+  return (
+    <div className="route-card" style={{ borderLeftColor: color }}>
+      <div className="route-head">
+        <span className="kicker">{exp ? "Exports" : "Imports"} · what is traded{d ? ` · ${d.year}` : ""}</span>
+        <button className="route-x" onClick={() => useStore.getState().setRoute(null)} title="Close">×</button>
+      </div>
+      <h3>
+        {countryName(from)} → {countryName(to)}
+        {d && <span className="route-total"> ${fmtBig(d.total)}</span>}
+      </h3>
+      {!d && !s.error && <Loader label={`Asking UN Comtrade what ${countryName(from)} sells to ${countryName(to)}…`} />}
+      {s.error && <p className="err">{s.error}</p>}
+      {d && (
+        <table className="grid-table dense">
+          <tbody>
+            {d.rows.slice(0, 12).map((r) => (
+              <tr key={r.code} title={`HS ${r.code} · ${r.desc}`}>
+                <td>{chapterName(r.code, r.desc)}</td>
+                <td className="bar-col"><i style={{ width: `${(r.value / max) * 100}%`, background: color }} /></td>
+                <td className="num">${fmtBig(r.value)}</td>
+                <td className="num muted">{((r.value / d.total) * 100).toFixed(1)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="muted small-note">By HS chapter, as reported by {countryName(route.reporter)}. Click a partner below, or a line on the globe, for another route.</p>
+    </div>
+  );
+}
+
+function PartnerList({ title, p, color, flow }: { title: string; p: Partners; color: string; flow: "X" | "M" }) {
+  const { setSelection, flyTo, setRoute } = useStore.getState();
+  const route = useStore((s) => s.route);
   const max = p.partners[0]?.value ?? 1;
   return (
     <div>
@@ -186,7 +255,12 @@ function PartnerList({ title, p, color }: { title: string; p: Partners; color: s
       <table className="grid-table dense">
         <tbody>
           {p.partners.slice(0, 20).map((x) => (
-            <tr key={x.iso3} onClick={() => (setSelection([p.iso3, x.iso3]), flyTo(x.iso3))}>
+            <tr
+              key={x.iso3}
+              className={route?.reporter === p.iso3 && route.partner === x.iso3 && route.flow === flow ? "selected" : ""}
+              title="Show what is traded on this route"
+              onClick={() => (setSelection([p.iso3, x.iso3]), flyTo(x.iso3), setRoute({ reporter: p.iso3, partner: x.iso3, flow }))}
+            >
               <td>{countryName(x.iso3)}</td>
               <td className="bar-col"><i style={{ width: `${(x.value / max) * 100}%`, background: color }} /></td>
               <td className="num">${fmtBig(x.value)}</td>

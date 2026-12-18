@@ -795,3 +795,11 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .help-about h2 { font: 600 30px var(--serif); margin: 4px 0 0; }
 .help-about .sub { font: italic 14px var(--serif); color: var(--graphite); margin: 2px 0 12px; }
 .dv-actions .dv-csv { font: 600 9.5px var(--cond); letter-spacing: .08em; width: auto; padding: 0 5px; }
+
+/* ---------- Trade route card (Flows) ---------- */
+.route-card { margin: 6px 0 12px; padding: 6px 10px 8px; border: 1px solid var(--rule); border-left: 4px solid var(--vermilion); background: rgba(var(--ink-rgb), .03); position: relative; }
+.route-head { display: flex; align-items: center; justify-content: space-between; }
+.route-card h3 { font: 600 18px var(--serif); margin: 2px 0 6px; }
+.route-total { font: 14px var(--mono); color: var(--graphite); margin-left: 6px; }
+.route-x { border: 0; background: none; font: 18px var(--serif); color: var(--graphite); cursor: pointer; }
+.route-card .loader { position: static; min-height: 60px; }

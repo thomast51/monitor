@@ -420,3 +420,58 @@ pub async fn country_products(state: tauri::State<'_, AppState>, reporter: u32) 
     }
     Err(last_err.unwrap_or_else(|| "No recent export data reported".into()))
 }
+
+/// What one country trades with one partner, by HS chapter, as reported by
+/// `reporter` (flow X: its exports to `partner`; M: its imports from it),
+/// from the newest of the last three years.
+#[tauri::command]
+pub async fn route_products(
+    state: tauri::State<'_, AppState>,
+    reporter: u32,
+    partner: u32,
+    flow: String,
+) -> Result<Products, String> {
+    if flow != "X" && flow != "M" {
+        return Err("flow must be X or M".into());
+    }
+    let key = format!("route-{reporter}-{partner}-{flow}");
+    if let Some(hit) = state.cache.get::<Products>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    state.comtrade_user.fetch_add(1, Ordering::SeqCst);
+    let r = async {
+        let this_year = chrono::Utc::now().year();
+        let mut last_err = None;
+        for year in [this_year - 1, this_year - 2, this_year - 3] {
+            let q = format!(
+                "reporterCode={reporter}&partnerCode={partner}&period={year}&cmdCode=AG2&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true"
+            );
+            match comtrade(&state, &q).await {
+                Ok(raw) if !raw.is_empty() => {
+                    let mut rows: Vec<ProductRow> = raw
+                        .iter()
+                        .filter_map(|r| {
+                            Some(ProductRow {
+                                code: r["cmdCode"].as_str()?.to_string(),
+                                desc: r["cmdDesc"].as_str().unwrap_or("").to_string(),
+                                value: r["primaryValue"].as_f64()?,
+                            })
+                        })
+                        .filter(|r| r.code.len() == 2 && r.value > 0.0)
+                        .collect();
+                    rows.sort_by(|a, b| b.value.total_cmp(&a.value));
+                    let total = rows.iter().map(|r| r.value).sum();
+                    let out = Products { year, total, rows };
+                    state.cache.put(&key, &out, true).await;
+                    return Ok(out);
+                }
+                Ok(_) => {}
+                Err(e) => last_err = Some(e),
+            }
+        }
+        Err(last_err.unwrap_or_else(|| "No recent data reported for this route".into()))
+    }
+    .await;
+    state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
+    r
+}

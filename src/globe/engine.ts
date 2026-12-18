@@ -51,6 +51,8 @@ export const live = {
   notes: new Map<string, string>(),
   /** Extra action on a country click (markets mode charts the fund). */
   onCountryClick: null as ((iso3: string) => void) | null,
+  /** Click on a flow arc (trade arcs open their route's products). */
+  onArcClick: null as ((a: Arc) => void) | null,
 };
 
 // ---------- Region layer: one country split into its regions ----------
@@ -356,6 +358,7 @@ function initFlowLayers(globe: GlobeInstance) {
     .arcDashAnimateTime((d: object) => (isTrade(d as Arc) ? 0 : 5200 - 2400 * (d as Arc).weight))
     .arcsTransitionDuration(0)
     .arcLabel((d: object) => `<div class="globe-tip">${(d as Arc).label}</div>`)
+    .onArcClick((d: object) => live.onArcClick?.(d as Arc))
     .onArcHover((d: object | null) => {
       const a = (d as Arc | null) ?? null;
       if (a === hoverArc) return;

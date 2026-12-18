@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { DEFAULT_METRIC } from "../lib/metrics";
 import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
-import type { LayerKey } from "../lib/flows";
+import type { LayerKey, Route } from "../lib/flows";
 import type { Theme } from "../lib/color";
 import type { Period } from "../lib/worldMarkets";
 import type { RegionMetric } from "../lib/regions";
@@ -47,6 +47,8 @@ export interface SharedState {
   marketPeriod: Period;
   /** Futures symbol whose exporters colour the globe in "exposure" mode. */
   exposure: string;
+  /** Trade route whose products the Flows panel shows. */
+  route: Route | null;
   /** Workbench chart settings (metric B "" = none). */
   workbench: WorkbenchConfig;
 }
@@ -100,11 +102,13 @@ export interface Actions {
   addFavourite: (symbol: string, label?: string) => void;
   removeFavourite: (symbol: string) => void;
   setChartRange: (key: string) => void;
+  /** Shows a trade route's products in the Flows panel (null closes it). */
+  setRoute: (r: Route | null) => void;
 }
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route",
 ];
 
 export const useStore = create<SharedState & Actions>((set, get) => ({
@@ -128,6 +132,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   marketPeriod: "1D",
   exposure: "CL=F",
   workbench: { a: null, b: "", kind: "line", log: false, sizeByPop: true },
+  route: null,
 
   // Picking a statistic puts the globe back on statistics.
   setMetric: (metric) => set({ metric, globeMode: "metric" }),
@@ -169,6 +174,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   },
   removeFavourite: (symbol) => set({ watchlist: get().watchlist.filter((w) => w.symbol !== symbol.toUpperCase()) }),
   setChartRange: (chartRange) => set({ chartRange }),
+  setRoute: (route) => set({ route }),
 }));
 
 // Last session: a few choices are remembered on this computer and restored

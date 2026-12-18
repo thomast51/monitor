@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useStore } from "../state/store";
 import { api, type NewsItem } from "../lib/api";
 import { countryName } from "../lib/countries";
-import { iso3ToCt } from "../lib/flows";
+import { chapterName, iso3ToCt, type Products } from "../lib/flows";
 import { useTrade } from "../lib/flowHooks";
 import { fmtBig, fmtPrice } from "../lib/markets";
 import { fmtAgo } from "../lib/format";
@@ -17,24 +17,6 @@ import { Loader } from "../components/Loader";
 
 const SHOWN: Period[] = ["1D", "1M", "YTD", "1Y"];
 
-/** Short names for the HS chapters that top most countries' exports. */
-const CHAPTER: Record<string, string> = {
-  "02": "Meat", "03": "Fish and seafood", "04": "Dairy, eggs, honey", "07": "Vegetables", "08": "Fruit and nuts",
-  "09": "Coffee, tea, spices", "10": "Cereals", "12": "Oilseeds", "15": "Animal and vegetable oils", "17": "Sugar",
-  "18": "Cocoa", "22": "Beverages", "23": "Animal feed", "24": "Tobacco", "25": "Salt, stone, cement", "26": "Ores",
-  "27": "Oil, gas, coal, power", "28": "Inorganic chemicals", "29": "Organic chemicals", "30": "Pharmaceuticals",
-  "31": "Fertilisers", "33": "Perfumes and cosmetics", "38": "Chemical products", "39": "Plastics", "40": "Rubber",
-  "44": "Wood", "47": "Wood pulp", "48": "Paper", "52": "Cotton", "61": "Clothing (knit)", "62": "Clothing (woven)",
-  "64": "Footwear", "71": "Gold, gems, precious metals", "72": "Iron and steel", "73": "Iron and steel goods",
-  "74": "Copper", "75": "Nickel", "76": "Aluminium", "79": "Zinc", "81": "Other base metals", "84": "Machinery, computers",
-  "85": "Electrical equipment, electronics", "86": "Railway equipment", "87": "Vehicles and parts", "88": "Aircraft and spacecraft",
-  "89": "Ships and boats", "90": "Optical and medical instruments", "93": "Arms and ammunition", "94": "Furniture, lighting",
-  "95": "Toys and sports goods", "97": "Art and antiques", "99": "Not specified",
-};
-const chapterName = (code: string, desc: string) =>
-  CHAPTER[code] ?? (desc.split(/[;(]/)[0].split(",").slice(0, 2).join(",").trim().slice(0, 44) || `HS ${code}`);
-
-interface Products { year: number; total: number; rows: { code: string; desc: string; value: number }[] }
 
 function usePromise<T>(key: string | null, load: () => Promise<T>) {
   const [s, set] = useState<{ data: T | null; error: string | null }>({ data: null, error: null });
