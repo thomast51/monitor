@@ -1,9 +1,9 @@
 // Custom views: named dock arrangements the user saves next to the preset
-// layouts. Kept on this computer (localStorage) — the only thing the app
-// remembers between launches.
+// layouts. Kept on this computer (localStorage), with the last arrangement
+// on screen, which comes back at the next launch.
 import { useSyncExternalStore } from "react";
 import type { SerializedDockview } from "dockview-react";
-import { applySaved, onDockLayout, snapshotLayout } from "./dock";
+import { applyLayout, applySaved, onDockLayout, snapshotLayout, LAYOUTS, type LayoutName } from "./dock";
 
 export interface View {
   name: string;
@@ -63,6 +63,48 @@ export function applyView(name: string): boolean {
   return true;
 }
 
+// The arrangement on screen, restored at the next launch.
+const LAST_KEY = "monitor.lastLayout.v1";
+let lastTimer: number | undefined;
+let restoring = false;
+const stopLast = onDockLayout(() => {
+  if (restoring) return;
+  window.clearTimeout(lastTimer);
+  lastTimer = window.setTimeout(() => {
+    const layout = snapshotLayout();
+    if (!layout) return;
+    try {
+      localStorage.setItem(LAST_KEY, JSON.stringify({ current, layout }));
+    } catch {
+      /* storage blocked */
+    }
+  }, 500);
+});
+
+/** At launch: the last arrangement (and its view or preset), else Desk. */
+export function restoreLastLayout() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_KEY) ?? "null");
+    if (saved?.layout) {
+      restoring = true;
+      const name: string | null = typeof saved.current === "string" ? saved.current : null;
+      // A deleted view is no longer current.
+      current = name && ((LAYOUTS as readonly string[]).includes(name) || findView(name)) ? name : null;
+      const ok = applySaved(saved.layout);
+      restoring = false;
+      if (ok) {
+        for (const f of listeners) f();
+        return;
+      }
+    }
+  } catch {
+    restoring = false;
+  }
+  current = "desk";
+  applyLayout("desk" as LayoutName);
+  for (const f of listeners) f();
+}
+
 // While one of the user's views is current, every change to the dock
 // (panels opened, moved, closed, resized) is saved into it.
 let saveTimer: number | undefined;
@@ -81,6 +123,8 @@ const stopAutosave = onDockLayout(() => {
 // A hot-reloaded copy of this module takes over; the old one stops saving.
 import.meta.hot?.dispose(() => {
   stopAutosave();
+  stopLast();
+  window.clearTimeout(lastTimer);
   window.clearTimeout(saveTimer);
 });
 

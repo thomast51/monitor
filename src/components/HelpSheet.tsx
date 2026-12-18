@@ -157,7 +157,7 @@ export function HelpSheet() {
                 ["Version", version || "—"],
                 ["Build", `${__BUILD_DATE__}${__COMMIT__ ? ` · ${__COMMIT__}` : ""}`],
                 ["Made with", "Tauri, React, globe.gl, ECharts, KLineChart, dockview"],
-                ["Remembers", "Your views, theme, metric, selection, instrument and watchlist, on this computer only"],
+                ["Remembers", "Your views, the last arrangement, theme, metric, selection, instrument and watchlist, on this computer only"],
               ])}
             </div>
           )}

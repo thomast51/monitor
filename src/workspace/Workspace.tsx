@@ -9,7 +9,8 @@ import {
 } from "dockview-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { PANELS, isPanelKind, type PanelKind } from "./panels";
-import { applyLayout, attachDock, popOut } from "./dock";
+import { attachDock, popOut } from "./dock";
+import { restoreLastLayout } from "./views";
 import { exportCsv, useHasCsv } from "../lib/csvExport";
 
 const atlasTheme: DockviewTheme = {
@@ -67,7 +68,7 @@ export function Workspace() {
       rightHeaderActionsComponent={HeaderActions}
       onReady={(e) => {
         attachDock(e.api);
-        applyLayout("desk");
+        restoreLastLayout();
       }}
     />
   );

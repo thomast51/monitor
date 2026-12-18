@@ -42,7 +42,7 @@ Every push to `main` builds Windows and macOS installers (`.github/workflows/bui
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
 - **Your own views**: click **+** after the presets, name the view and press Enter. It starts from the panels on screen, and every change you make while on it (panels opened, moved, closed, resized) is saved into it. Its button (or `LAYOUT <name>`) brings it back. The presets never change. × deletes a view. Views are kept on this computer.
-- **Last session**: the theme, the mapped metric, the selection, the chart instrument and range, and the watchlist come back at the next launch.
+- **Last session**: the panel arrangement (and which layout or view it was), the theme, the mapped metric, the selection, the chart instrument and range, and the watchlist come back at the next launch.
 - **Workbench** (Analysis layout): pick metric A (and B), countries and a chart type: Line (B on a right axis), Indexed (first year = 100), Stacked, Bar (latest value) or Scatter (A across, B up, one dot per country). "Copy data" puts the chart's numbers on the clipboard as CSV.
 - **Pen**: press `D` (or the Pen button in the top bar) to draw anywhere in the window, over any panel. Colours 1–6 or the rainbow swatch for any colour, three widths, `Ctrl+Z` undo, `D` or `Esc` to stop (the drawing stays), `Shift+D` erases everything. Each window, pop-outs included, has its own drawings; nothing is saved. Stock charts keep their own drawing tools in the Chart panel's left rail.
 - **Live globe modes**: the globe's selector has a Live group above the statistics.
