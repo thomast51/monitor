@@ -688,3 +688,33 @@ td.down { color: var(--vermilion); }
 .snap-toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; gap: 14px; align-items: center; background: var(--paper); color: var(--ink); border: 1px solid var(--ink); border-top: 3px solid var(--vermilion); padding: 8px 10px 8px 14px; font: 13px var(--sans); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
 .snap-toast .link { font-weight: 600; }
 .snap-x { border: 0; background: none; font-size: 16px; cursor: pointer; color: var(--graphite); padding: 0 4px; }
+
+/* ---------- Globe zoom detail ---------- */
+/* Zero-size anchors at the point; children are placed around it. */
+.geo-label { width: 0; height: 0; pointer-events: none; white-space: nowrap; }
+.geo-label span {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+  color: var(--ink);
+  /* A solid paper halo keeps names readable on any fill colour. */
+  -webkit-text-stroke: 3px rgba(var(--paper-rgb), 0.92); paint-order: stroke fill;
+}
+.geo-country span { font: 600 11.5px var(--cond); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.88; }
+.geo-region span { font: italic 500 11.5px var(--serif); color: var(--ink); opacity: 0.8; letter-spacing: 0.02em; }
+.geo-city i {
+  position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--ink); border: 1px solid var(--paper); box-sizing: border-box; pointer-events: auto; cursor: help;
+}
+.geo-city span { transform: translate(6px, -50%); font: 11px var(--sans); }
+.geo-city.s1 span { font-weight: 500; }
+.geo-city.s2 span { font-weight: 600; font-size: 12px; }
+.geo-city.s3 span { font-weight: 600; font-size: 12.5px; }
+.geo-city.capital i { width: 8px; height: 8px; left: -4px; top: -4px; border-radius: 0; background: var(--vermilion); border: 1.5px solid var(--paper); }
+.geo-city.capital span { font-weight: 600; }
+.geo-city.regional i { background: var(--paper); border: 1.5px solid var(--ink); }
+
+/* Panel furniture stays above the map labels (globe.gl's label layer). */
+.globe-head, .globe-tools, .legend, .globe-panel > .loader { z-index: 3; }
+.globe-head .byline, .globe-head .kicker { position: relative; }
+/* The label renderer sets large z-indexes on each label: keep them inside the globe. */
+.globe-host { z-index: 0; isolation: isolate; }
+.globe-head { background: rgba(var(--paper-rgb), 0.8); padding: 4px 10px 6px 8px; margin: -4px 0 0 -8px; }

@@ -11,6 +11,7 @@ import { fmtAxis } from "../lib/format";
 import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from "../globe/engine";
 import { Loader } from "../components/Loader";
 import { useFlowLayers } from "../globe/layers";
+import { onDetailStatus } from "../globe/detail";
 import { LAYERS } from "../lib/flows";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
@@ -47,6 +48,10 @@ export function GlobePanel() {
   const layers = useStore((s) => s.layers);
   const focus = useStore((s) => s.focus);
   const flowStatus = useFlowLayers();
+
+  // Map detail download (first zoom-in only).
+  const [detailStatus, setDetailStatus] = useState<string | null>(null);
+  useEffect(() => onDetailStatus(setDetailStatus), []);
 
   // Build progress of the shared globe (only the first time per window).
   const [built, setBuilt] = useState(() => getEngine().built / getEngine().total);
@@ -159,6 +164,7 @@ export function GlobePanel() {
     <div className="globe-panel" ref={wrapRef}>
       <div ref={mountRef} className="globe-host" />
       {built < 1 && <Loader overlay label="Drawing the globe…" progress={built} />}
+      {built >= 1 && detailStatus && !loading && <Loader compact label={detailStatus} />}
       {built >= 1 && (loading || flowStatus.loading.length > 0) && (
         <Loader
           compact

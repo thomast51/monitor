@@ -30,6 +30,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
   - Click the ocean to clear the selection.
+  - Zoom in for map detail: country names, then capitals (red squares) and big cities, region names and borders (states, provinces, départements) and rivers; closer still, smaller cities. Overlapping names are dropped. Hover a city's dot for its region and population. The detail (Natural Earth, public domain) downloads once on the first zoom-in, about 30 MB, then is cached for a month.
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
 - **Workbench** (Analysis layout): pick metric A (and B), countries and a chart type: Line (B on a right axis), Indexed (first year = 100), Stacked, Bar (latest value) or Scatter (A across, B up, one dot per country). "Copy data" puts the chart's numbers on the clipboard as CSV.
@@ -58,6 +59,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **Wikipedia** (country notes).
 - **Markets**: Yahoo Finance public endpoints (unofficial, no key, about 15 minutes delayed): prices, candles, fundamentals, search and company news.
 - **Flows**: UN Comtrade (trade, crude oil HS 2709, LNG HS 271111; importer-reported, cached a week), TeleGeography submarine cable map, Global Shipping Lanes by P. Benden (CC BY 4.0), chokepoint volumes from U.S. EIA estimates.
+- **Map detail**: Natural Earth cities, first-level regions (borders and label points) and rivers.
 - **Live globe**: Yahoo Finance (country funds, currency pairs), UN Comtrade all-exporter totals (cached a week).
 - **Yields and calendar**: U.S. Treasury daily par yield curve CSV (cached 6 hours); Federal Reserve FOMC calendar, BEA release schedule, Census economic indicator calendar (cached a day).
 - **News**: RSS feeds from 16 outlets, plus GDELT for country-filtered news. GDELT allows at most one request every 5 seconds; when it refuses, the feed falls back to RSS only.
@@ -65,7 +67,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 ## Layout
 
 ```
-src-tauri/src/   Rust: worldbank.rs, wiki.rs, news.rs, markets.rs, flows.rs, macro_data.rs, snapshot.rs, cache.rs, lib.rs
+src-tauri/src/   Rust: worldbank.rs, wiki.rs, news.rs, markets.rs, flows.rs, macro_data.rs, snapshot.rs, detail.rs, cache.rs, lib.rs
 src/panels/      Globe, Country, Compare, Ranking, News, Chart, Quote, Watchlist, Flows, Workbench, Yields, Calendar, Sectors, Correlation
 src/globe/       shared globe engine, flow layers, live modes
 src/command/     command bar parser and actions

@@ -13,6 +13,7 @@ import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type S
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
 import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
+import { applyDetailTheme, detailElement, detailLabels, setDetailLoaded, type DetailLabel } from "./detail";
 
 /** Degrees between cap fill points: higher is much cheaper to build. */
 const CAP_RESOLUTION = 5;
@@ -104,8 +105,49 @@ function applyFlows() {
   g.pathsData(flowState.paths);
   const chokes = flowState.choke ? CHOKEPOINTS : [];
   g.ringsData(chokes);
-  g.htmlElementsData(chokes);
+  applyHtml();
   requestAnimationFrame(updateLabelVisibility);
+}
+
+// ---------- HTML labels: chokepoints + zoom detail ----------
+
+let detail: DetailLabel[] = [];
+function applyHtml() {
+  const g = engine?.globe;
+  if (!g) return;
+  g.htmlElementsData([...(flowState.choke ? CHOKEPOINTS : []), ...detail]);
+}
+
+let lastPov = "";
+/** Camera close enough for map detail (smaller lifts, see refresh()). */
+let closeView = false;
+let detailTimer: number | undefined;
+/** Recomputes the zoom detail for the current view (throttled). */
+function scheduleDetail(delay = 120) {
+  if (detailTimer != null) return;
+  detailTimer = window.setTimeout(() => {
+    detailTimer = undefined;
+    const g = engine?.globe;
+    if (!g || !engine?.el.isConnected) return;
+    const pov = g.pointOfView();
+    const key = `${pov.lat.toFixed(2)},${pov.lng.toFixed(2)},${pov.altitude.toFixed(3)},${g.width()}x${g.height()}`;
+    if (key === lastPov) return;
+    lastPov = key;
+    const close = pov.altitude < 1.2;
+    if (close !== closeView) {
+      closeView = close;
+      refresh();
+    }
+    const next = detailLabels(g, g.width(), g.height());
+    if (next.length === detail.length && next.every((d, i) => d === detail[i])) return;
+    detail = next;
+    applyHtml();
+  }, delay);
+}
+/** Forces a recompute (after detail data arrives). */
+export function refreshDetail() {
+  lastPov = "";
+  scheduleDetail(0);
 }
 
 export function setFlows(next: Partial<typeof flowState>) {
@@ -196,13 +238,19 @@ function initFlowLayers(globe: GlobeInstance) {
     .ringAltitude(BASE_ALT + 0.002)
     .htmlLat("lat")
     .htmlLng("lng")
-    .htmlAltitude(BASE_ALT + 0.004)
-    .htmlElement((d: object) => chokeLabel(d as Chokepoint))
+    .htmlAltitude((d: object) => ((d as DetailLabel).detail ? 0.0105 : BASE_ALT + 0.004))
+    .htmlElement((d: object) => ((d as DetailLabel).detail ? detailElement(d as DetailLabel) : chokeLabel(d as Chokepoint)))
     .htmlTransitionDuration(0)
     .htmlElementVisibilityModifier(() => updateLabelVisibility());
-  globe.controls().addEventListener("change", updateLabelVisibility);
+  globe.controls().addEventListener("change", () => {
+    updateLabelVisibility();
+    scheduleDetail();
+  });
   // Programmatic camera moves (fly-to, reset) do not always fire "change".
-  setInterval(updateLabelVisibility, 300);
+  setInterval(() => {
+    updateLabelVisibility();
+    scheduleDetail(0);
+  }, 300);
 }
 
 type Listener = () => void;
@@ -249,8 +297,10 @@ export function refresh() {
     .polygonStrokeColor((d: object) => (L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
     .polygonAltitude((d: object) => {
       const i = iso(d);
-      if (i && L.selection.includes(i)) return 0.028;
-      if (i && i === L.hover) return 0.016;
+      // Zoomed in, raised countries would bury the region borders and
+      // labels, so the lift shrinks to stay just under them.
+      if (i && L.selection.includes(i)) return closeView ? 0.0095 : 0.028;
+      if (i && i === L.hover) return closeView ? 0.009 : 0.016;
       return BASE_ALT;
     });
 }
@@ -317,8 +367,10 @@ export function getEngine(): Engine {
   c.autoRotateSpeed = 0.35;
   c.enableDamping = true;
   initFlowLayers(globe);
+  setDetailLoaded(refreshDetail);
   globe.pauseAnimation(); // resumed when a panel attaches it
   engine = { globe, el, built: 0, total: FEATURES.length, listeners: new Set() };
+  if (import.meta.env.DEV) (window as unknown as { __globe: GlobeInstance }).__globe = globe;
   refresh();
   buildProgressively(engine);
   return engine;
@@ -334,6 +386,7 @@ export function applyGlobeTheme() {
   g.pathColor(g.pathColor());
   g.ringColor(g.ringColor());
   refreshArcs();
+  applyDetailTheme();
 }
 
 /** Puts the globe into a panel's container. Returns the detach function. */
