@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { DEFAULT_METRIC } from "../lib/metrics";
 import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
+import type { LayerKey } from "../lib/flows";
 
 export type ChartType = "line" | "bar";
 export type NewsCategory = "all" | "world" | "finance";
@@ -19,15 +20,23 @@ export interface SharedState {
   compareType: ChartType;
   newsCategory: NewsCategory;
   newsFollowSelection: boolean;
-  /** Bumped to ask the globe to fly somewhere. */
-  flyTarget: { iso3: string; n: number } | null;
+  /** Bumped to ask the globe to fly to a country or a point. */
+  flyTarget: { iso3?: string; lat?: number; lng?: number; n: number } | null;
   /** Active instrument for the Chart and Quote panels. */
   symbol: string;
   /** Favourites (seeded each launch; not persisted). */
   watchlist: Instrument[];
   /** Chart range key, see RANGES. */
   chartRange: string;
+  /** Flow layers drawn on the globe. */
+  layers: Record<LayerKey, boolean>;
+  /** Chokepoint highlighted in the Flows panel. */
+  chokepoint: string | null;
+  /** Active tab of the Flows panel. */
+  flowsTab: FlowsTab;
 }
+
+export type FlowsTab = "oil" | "lng" | "trade" | "choke";
 
 export interface Actions {
   setMetric: (code: string) => void;
@@ -41,6 +50,11 @@ export interface Actions {
   setNewsCategory: (c: NewsCategory) => void;
   setNewsFollowSelection: (b: boolean) => void;
   flyTo: (iso3: string) => void;
+  flyToPoint: (lat: number, lng: number) => void;
+  setLayer: (key: LayerKey, on?: boolean) => void;
+  setChokepoint: (id: string | null) => void;
+  /** Shows a Flows tab, turning its globe layer on. */
+  setFlowsTab: (tab: FlowsTab) => void;
   setSymbol: (symbol: string) => void;
   addFavourite: (symbol: string, label?: string) => void;
   removeFavourite: (symbol: string) => void;
@@ -49,7 +63,7 @@ export interface Actions {
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab",
 ];
 
 export const useStore = create<SharedState & Actions>((set, get) => ({
@@ -64,6 +78,9 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   symbol: "SPY",
   watchlist: DEFAULT_WATCHLIST,
   chartRange: "6M",
+  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false },
+  chokepoint: null,
+  flowsTab: "oil",
 
   setMetric: (metric) => set({ metric }),
   select: (iso3, mode = "replace") => {
@@ -81,6 +98,10 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   setNewsCategory: (newsCategory) => set({ newsCategory }),
   setNewsFollowSelection: (newsFollowSelection) => set({ newsFollowSelection }),
   flyTo: (iso3) => set({ flyTarget: { iso3, n: (get().flyTarget?.n ?? 0) + 1 } }),
+  flyToPoint: (lat, lng) => set({ flyTarget: { lat, lng, n: (get().flyTarget?.n ?? 0) + 1 } }),
+  setLayer: (key, on) => set({ layers: { ...get().layers, [key]: on ?? !get().layers[key] } }),
+  setChokepoint: (chokepoint) => set(chokepoint ? { chokepoint, flowsTab: "choke" } : { chokepoint }),
+  setFlowsTab: (flowsTab) => set({ flowsTab, layers: { ...get().layers, [flowsTab]: true } }),
   setSymbol: (symbol) => set({ symbol: symbol.toUpperCase() }),
   addFavourite: (symbol, label) => {
     const sym = symbol.toUpperCase();

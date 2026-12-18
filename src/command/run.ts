@@ -1,11 +1,43 @@
 import { useStore } from "../state/store";
 import { applyLayout, openPanel, popOut, popOutActive } from "../workspace/dock";
 import type { Parsed } from "./parse";
+import { CHOKEPOINTS } from "../lib/flows";
 
 export function run(p: Parsed) {
   const s = useStore.getState();
   const k = new Set(p.keywords);
   const cs = p.countries;
+
+  if (k.has("FLOWS")) {
+    if (p.layer === "oil" || p.layer === "lng" || p.layer === "trade" || p.layer === "choke") s.setFlowsTab(p.layer);
+    else if (p.layer) s.setLayer(p.layer, true);
+    openPanel("globe");
+    return openPanel("flows");
+  }
+  if (k.has("TRADE")) {
+    const iso = cs[0] ?? s.focus;
+    if (iso) {
+      s.setSelection([iso]);
+      s.setFocus(iso);
+      s.flyTo(iso);
+    }
+    s.setFlowsTab("trade");
+    openPanel("globe");
+    return openPanel("flows");
+  }
+  if (k.has("CHOKE")) {
+    s.setFlowsTab("choke");
+    const c = CHOKEPOINTS.find((x) => x.id === p.chokepoint);
+    if (c) {
+      s.setChokepoint(c.id);
+      s.flyToPoint(c.lat, c.lng);
+      s.setSelection(c.shores);
+    }
+    openPanel("globe");
+    return openPanel("flows");
+  }
+  if (k.has("CABLES")) return s.setLayer("cables", true), openPanel("globe");
+  if (k.has("LANES")) return s.setLayer("lanes", true), openPanel("globe");
 
   if (k.has("FAV")) {
     if (!p.ticker) return;

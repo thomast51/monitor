@@ -1,4 +1,5 @@
 // Imperative control of the dock layout, used by the command bar and pop-outs.
+import { useStore } from "../state/store";
 import type { DockviewApi } from "dockview-react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -11,7 +12,7 @@ const POPIN_EVT = "monitor://popin";
 /** Panels currently living in their own window. */
 const poppedOut = new Map<PanelKind, string>();
 
-export const LAYOUTS = ["desk", "markets", "wire", "analysis"] as const;
+export const LAYOUTS = ["desk", "markets", "flows", "wire", "analysis"] as const;
 export type LayoutName = (typeof LAYOUTS)[number];
 
 export function attachDock(api: DockviewApi) {
@@ -50,6 +51,7 @@ const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
   country: ["quote", "news"],
   news: ["quote", "watchlist", "country"],
   globe: ["chart"],
+  flows: ["compare", "ranking", "news", "country"],
 };
 
 export function applyLayout(name: LayoutName) {
@@ -97,6 +99,16 @@ export function applyLayout(name: LayoutName) {
     d.getPanel("quote")?.api.setActive();
     size("watchlist", { w: 0.2 });
     size("chart", { w: 0.52, h: 0.64 });
+  } else if (name === "flows") {
+    add("globe");
+    add("flows", "globe", "right");
+    add("news", "flows", "below");
+    size("globe", { w: 0.6 });
+    size("flows", { h: 0.62 });
+    // Something to look at straight away.
+    const { layers, setLayer } = useStore.getState();
+    if (!layers.oil && !layers.lng && !layers.trade) setLayer("oil", true);
+    if (!layers.choke) setLayer("choke", true);
   } else if (name === "wire") {
     add("news");
     add("globe", "news", "right");

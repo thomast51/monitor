@@ -12,6 +12,7 @@ import { FEATURES, type CountryFeature } from "../lib/countries";
 import { makeScale, NO_DATA, PAPER, VERMILION, type Scale } from "../lib/color";
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
+import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
 
 const OCEAN = "#D6DDD8";
 const STROKE = "rgba(22,21,19,0.55)";
@@ -41,6 +42,138 @@ export const live = {
   metric: undefined as Metric | undefined,
   total: 0,
 };
+
+// ---------- Flow layers ----------
+
+export interface Arc {
+  from: string;
+  to: string;
+  startLat: number;
+  startLng: number;
+  endLat: number;
+  endLng: number;
+  color: string;
+  /** 0..1, scales the stroke. */
+  weight: number;
+  label: string;
+}
+export interface PathLine {
+  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable";
+  name: string;
+  points: [number, number][];
+}
+
+const flowState = {
+  arcs: [] as Arc[],
+  paths: [] as PathLine[],
+  choke: false,
+};
+
+const hexToRgba = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+const PATH_STYLE: Record<PathLine["kind"], { color: string; dash: number; gap: number; time: number }> = {
+  "lane-Major": { color: "rgba(22,21,19,0.62)", dash: 0.012, gap: 0.006, time: 90000 },
+  "lane-Middle": { color: "rgba(22,21,19,0.38)", dash: 0.012, gap: 0.008, time: 120000 },
+  "lane-Minor": { color: "rgba(22,21,19,0.2)", dash: 1, gap: 0, time: 0 },
+  cable: { color: "rgba(47,95,138,0.5)", dash: 1, gap: 0, time: 0 },
+};
+
+/** Arcs touching the selection stay vivid; the rest fade when a selection exists. */
+function arcAlpha(a: Arc) {
+  const sel = live.selection;
+  if (!sel.length) return 0.85;
+  return sel.includes(a.from) || sel.includes(a.to) ? 0.95 : 0.12;
+}
+
+function applyFlows() {
+  const g = engine?.globe;
+  if (!g) return;
+  g.arcsData(flowState.arcs);
+  g.pathsData(flowState.paths);
+  const chokes = flowState.choke ? CHOKEPOINTS : [];
+  g.ringsData(chokes);
+  g.htmlElementsData(chokes);
+}
+
+export function setFlows(next: Partial<typeof flowState>) {
+  Object.assign(flowState, next);
+  applyFlows();
+}
+
+/** Re-evaluates arc colours (after the selection changes). */
+export function refreshArcs() {
+  engine?.globe.arcColor(engine.globe.arcColor());
+}
+
+function chokeLabel(c: Chokepoint) {
+  const el = document.createElement("div");
+  el.className = "choke-label";
+  el.innerHTML = `<i></i><span>${c.name}</span>`;
+  el.title = c.oil ? `${c.name} · oil ${c.oil}` : c.name;
+  el.style.pointerEvents = "auto";
+  el.onclick = (ev) => {
+    ev.stopPropagation();
+    const s = useStore.getState();
+    s.setChokepoint(c.id);
+    s.flyToPoint(c.lat, c.lng);
+  };
+  return el;
+}
+
+function initFlowLayers(globe: GlobeInstance) {
+  globe
+    .arcStartLat("startLat")
+    .arcStartLng("startLng")
+    .arcEndLat("endLat")
+    .arcEndLng("endLng")
+    .arcColor((d: object) => {
+      const a = d as Arc;
+      const alpha = arcAlpha(a);
+      return [hexToRgba(a.color, alpha * 0.35), hexToRgba(a.color, alpha)];
+    })
+    .arcStroke((d: object) => 0.18 + 0.75 * (d as Arc).weight)
+    // Height grows with distance but stays close to the surface: the default
+    // sends intercontinental arcs far off the globe.
+    .arcAltitude((d: object) => {
+      const a = d as Arc;
+      return 0.04 + 0.2 * (angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180);
+    })
+    .arcDashLength(0.4)
+    .arcDashGap(0.25)
+    .arcDashInitialGap(() => Math.random())
+    .arcDashAnimateTime((d: object) => 5200 - 2400 * (d as Arc).weight)
+    .arcsTransitionDuration(0)
+    .arcLabel((d: object) => `<div class="globe-tip">${(d as Arc).label}</div>`)
+    .pathPoints("points")
+    .pathPointLat((p: unknown) => (p as [number, number])[1])
+    .pathPointLng((p: unknown) => (p as [number, number])[0])
+    .pathPointAlt(0.0045)
+    .pathStroke(null)
+    .pathColor((d: object) => PATH_STYLE[(d as PathLine).kind].color)
+    .pathDashLength((d: object) => PATH_STYLE[(d as PathLine).kind].dash)
+    .pathDashGap((d: object) => PATH_STYLE[(d as PathLine).kind].gap)
+    .pathDashAnimateTime((d: object) => PATH_STYLE[(d as PathLine).kind].time)
+    .pathTransitionDuration(0)
+    .pathLabel((d: object) => `<div class="globe-tip"><div class="tip-name">${(d as PathLine).name}</div></div>`)
+    .ringLat("lat")
+    .ringLng("lng")
+    .ringColor(() => (t: number) => `rgba(200,54,30,${0.9 * (1 - t)})`)
+    .ringMaxRadius(2.6)
+    .ringPropagationSpeed(1.6)
+    .ringRepeatPeriod(1700)
+    .ringAltitude(0.006)
+    .htmlLat("lat")
+    .htmlLng("lng")
+    .htmlAltitude(0.01)
+    .htmlElement((d: object) => chokeLabel(d as Chokepoint))
+    .htmlTransitionDuration(0)
+    .htmlElementVisibilityModifier((el: HTMLElement, visible: boolean) => {
+      el.style.opacity = visible ? "1" : "0";
+      el.style.pointerEvents = visible ? "auto" : "none";
+    });
+}
 
 type Listener = () => void;
 interface Engine {
@@ -141,6 +274,7 @@ export function getEngine(): Engine {
   const c = globe.controls();
   c.autoRotateSpeed = 0.35;
   c.enableDamping = true;
+  initFlowLayers(globe);
   globe.pauseAnimation(); // resumed when a panel attaches it
   engine = { globe, el, built: 0, total: FEATURES.length, listeners: new Set() };
   refresh();

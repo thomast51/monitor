@@ -19,7 +19,7 @@ export interface CountryProps {
 export type CountryFeature = Feature<Polygon | MultiPolygon, CountryProps>;
 
 const DISPLAY: Record<string, string> = {
-  USA: "United States", GBR: "United Kingdom", RUS: "Russia", IRN: "Iran", SYR: "Syria",
+  USA: "United States", GBR: "United Kingdom", RUS: "Russia", CHN: "China", NLD: "Netherlands", IRN: "Iran", SYR: "Syria",
   KOR: "South Korea", PRK: "North Korea", COD: "DR Congo", COG: "Congo", TZA: "Tanzania",
   BOL: "Bolivia", VEN: "Venezuela", LAO: "Laos", MDA: "Moldova", CZE: "Czechia", TWN: "Taiwan",
   CIV: "Côte d'Ivoire", MKD: "North Macedonia", PSE: "Palestine", FSM: "Micronesia",

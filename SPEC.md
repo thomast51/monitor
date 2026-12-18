@@ -106,7 +106,7 @@ Tauri 2
 | Quotes and candles | Yahoo Finance chart endpoint (unofficial) | No | Delayed, US stocks, ETFs and futures (CL=F, GC=F…). |
 | Fundamentals, earnings, company news | Yahoo Finance quoteSummary + search (unofficial; needs a session cookie and crumb, handled in Rust) | No | Finnhub (free key) remains a fallback if Yahoo blocks it. |
 | Oil and gas trade | Energy Institute Statistical Review, EIA | No (EIA: free key) | Yearly bilateral flows, bundled as static data. |
-| Goods trade | UN Comtrade public API / CEPII BACI | No | Bilateral trade by product. |
+| Goods trade, oil, LNG | UN Comtrade public preview API | No | One period and 500 rows per call, ~1 call/s. Importer-reported, as several big exporters hide partners. Cached a week. |
 | Shipping lanes, chokepoints | Public GeoJSON (Natural Earth / CIA-derived lanes) + hand-curated chokepoints | No | Static. |
 | Live ships | AISStream.io WebSocket | Free key | Real-time positions; sampled to keep the globe readable. |
 | Undersea cables | TeleGeography Submarine Cable Map GeoJSON | No | Static. |
@@ -155,10 +155,9 @@ POP                     Pop the focused panel out into its own window
 - Commodities (futures + ETFs)
 - Country exposure: a company's HQ and key markets highlighted on the globe
 
-### Phase 3: Flows
-- Static layers: shipping lanes, chokepoints, undersea cables, oil and gas trade arcs, goods trade (Comtrade), migration
-- Animated dashes; arc thickness scaled by volume
-- Live AIS ship layer
+### Phase 3: Flows: done, except migration and live ships
+- Done: shipping lanes (Benden 2022, CC BY 4.0), 11 chokepoints, undersea cables, crude oil and LNG arcs (importer-reported, UN Comtrade), goods trade of the focused country, animated dashes, stroke scaled by value; Flows panel and layout; FLOWS/TRADE/CHOKE/CABLES/LANES commands
+- Not done: migration (no good free bilateral source), live AIS ships (needs a free AISStream.io key)
 
 ### Phase 4: Workbench
 - Drawing tools on statistics charts

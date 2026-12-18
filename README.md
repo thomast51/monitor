@@ -23,12 +23,14 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - `POP`
   - `NVDA`, `$MAR` (`$` forces a ticker when it collides with a country code), `GOLD`, `WTI`, `BRENT`
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
+  - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
 - **Globe**
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
   - Click the ocean to clear the selection.
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
-- Layout presets are in the top bar: Desk, Markets, Wire, Analysis.
+- Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
+- **Flows**: the globe's Layers button toggles shipping lanes, chokepoints, crude oil, LNG, trade (of the focused country) and undersea cables. The Flows panel holds the tables behind them; clicking a row selects the countries, so the News panel follows. Hover an arc for its value.
 - **Markets**
   - Watchlist: click a row to load it in the chart and quote panels, double-click to focus the chart. Add tickers with the search box at the top. It resets on every launch.
   - Chart: range buttons, candles or line, indicators (MA, EMA, BOLL on the price; VOL, MACD, RSI below). Drawing tools are in the left rail; ⊙ snaps points to prices and ⌫ clears this symbol's drawings. Drawings are kept per ticker while the app runs.
@@ -38,6 +40,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **World Bank** (statistics): downloaded one dataset at a time and cached on disk for 24 hours in `%LOCALAPPDATA%\app.monitor.atlasdesk\data`. The first load of a metric can be slow, because the API is slow and blocks bursts of requests.
 - **Wikipedia** (country notes).
 - **Markets**: Yahoo Finance public endpoints (unofficial, no key, about 15 minutes delayed): prices, candles, fundamentals, search and company news.
+- **Flows**: UN Comtrade (trade, crude oil HS 2709, LNG HS 271111; importer-reported, cached a week), TeleGeography submarine cable map, Global Shipping Lanes by P. Benden (CC BY 4.0), chokepoint volumes from U.S. EIA estimates.
 - **News**: RSS feeds from 16 outlets, plus GDELT for country-filtered news. GDELT allows at most one request every 5 seconds; when it refuses, the feed falls back to RSS only.
 
 ## Layout

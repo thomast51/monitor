@@ -1,4 +1,5 @@
 mod cache;
+mod flows;
 mod markets;
 mod news;
 mod wiki;
@@ -17,6 +18,8 @@ pub struct AppState {
     pub wb_gate: Mutex<Option<Instant>>,
     /// Yahoo Finance session token for quoteSummary.
     pub yahoo_crumb: Mutex<Option<String>>,
+    /// Spaces UN Comtrade requests (about one per second allowed).
+    pub comtrade_gate: Mutex<Option<Instant>>,
 }
 
 /// Prints frontend errors in the terminal running `tauri dev`.
@@ -45,6 +48,7 @@ pub fn run() {
                 gdelt_last: Mutex::new(None),
                 wb_gate: Mutex::new(None),
                 yahoo_crumb: Mutex::new(None),
+                comtrade_gate: Mutex::new(None),
             });
             Ok(())
         })
@@ -63,6 +67,8 @@ pub fn run() {
             markets::market_quotes,
             markets::market_search,
             markets::market_profile,
+            flows::flow_geo,
+            flows::trade_flows,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Monitor");

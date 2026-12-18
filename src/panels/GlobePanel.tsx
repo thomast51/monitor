@@ -8,6 +8,8 @@ import { makeScale, NO_DATA } from "../lib/color";
 import { fmtAxis } from "../lib/format";
 import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from "../globe/engine";
 import { Loader } from "../components/Loader";
+import { useFlowLayers } from "../globe/layers";
+import { LAYERS } from "../lib/flows";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
   let inside = false;
@@ -35,6 +37,10 @@ export function GlobePanel() {
   const [spin, setSpin] = useState(false);
   const [path, setPath] = useState<[number, number][] | null>(null);
   const lassoActive = lasso || altHeld;
+  const [layersOpen, setLayersOpen] = useState(false);
+  const layers = useStore((s) => s.layers);
+  const focus = useStore((s) => s.focus);
+  const flowStatus = useFlowLayers();
 
   // Build progress of the shared globe (only the first time per window).
   const [built, setBuilt] = useState(() => getEngine().built / getEngine().total);
@@ -73,7 +79,11 @@ export function GlobePanel() {
 
   useEffect(() => {
     if (!flyTarget) return;
-    const f = BY_ISO.get(flyTarget.iso3);
+    if (flyTarget.lat != null && flyTarget.lng != null) {
+      getEngine().globe.pointOfView({ lat: flyTarget.lat, lng: flyTarget.lng, altitude: 1.4 }, 1100);
+      return;
+    }
+    const f = flyTarget.iso3 ? BY_ISO.get(flyTarget.iso3) : undefined;
     if (!f) return;
     const [lng, lat] = f.properties.centroid;
     getEngine().globe.pointOfView({ lat, lng, altitude: 1.6 }, 1100);
@@ -134,7 +144,16 @@ export function GlobePanel() {
     <div className="globe-panel" ref={wrapRef}>
       <div ref={mountRef} className="globe-host" />
       {built < 1 && <Loader overlay label="Drawing the globe…" progress={built} />}
-      {built >= 1 && loading && <Loader compact label={`Loading ${metric?.label ?? "data"} from the World Bank…`} />}
+      {built >= 1 && (loading || flowStatus.loading.length > 0) && (
+        <Loader
+          compact
+          label={
+            loading
+              ? `Loading ${metric?.label ?? "data"} from the World Bank…`
+              : `Loading ${flowStatus.loading.join(", ")}…`
+          }
+        />
+      )}
 
       {lassoActive && (
         <svg
@@ -178,12 +197,32 @@ export function GlobePanel() {
           Spin
         </button>
         <button onClick={() => getEngine().globe.pointOfView(HOME_VIEW, 800)}>Reset</button>
+        <button className={layersOpen ? "on" : ""} onClick={() => setLayersOpen(!layersOpen)} title="Flow layers">
+          Layers
+        </button>
         {selection.length > 0 && (
           <button onClick={clearSelection} title="Clear selection">
             Clear {selection.length}
           </button>
         )}
       </div>
+
+      {layersOpen && (
+        <div className="layer-menu">
+          <div className="kicker">Flows</div>
+          {LAYERS.map((l) => (
+            <label key={l.key} title={l.hint}>
+              <input type="checkbox" checked={layers[l.key]} onChange={() => useStore.getState().setLayer(l.key)} />
+              <span className={`swatch swatch-${l.key}`} />
+              {l.label}
+              {l.key === "trade" && layers.trade && <em>{focus ? countryName(focus) : "select a country"}</em>}
+            </label>
+          ))}
+          {flowStatus.errors.map((e) => (
+            <div key={e} className="err">{e}</div>
+          ))}
+        </div>
+      )}
 
       {selection.length > 0 && (
         <div className="globe-selection">

@@ -1,0 +1,261 @@
+//! Flows on the globe: submarine cables, shipping lanes and trade flows.
+//!
+//! - Cables: TeleGeography's public submarine cable map (GeoJSON).
+//! - Shipping lanes: Benden (2022), "Global Shipping Lanes", CC BY 4.0,
+//!   georeferenced from the CIA's Map of the World's Oceans.
+//! - Trade: UN Comtrade public preview API (no key; one period per call,
+//!   500 rows per call, about one call per second).
+//!
+//! All three change slowly, so each is cached on disk for a week.
+
+use crate::AppState;
+use chrono::Datelike;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashMap};
+use std::time::{Duration, Instant};
+
+const WEEK: Duration = Duration::from_secs(7 * 24 * 3600);
+const CABLES_URL: &str = "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json";
+const LANES_URL: &str =
+    "https://raw.githubusercontent.com/newzealandpaul/Shipping-Lanes/main/data/Shipping_Lanes_v1.geojson";
+const COMTRADE_URL: &str = "https://comtradeapi.un.org/public/v1/preview/C/A/HS";
+const COMTRADE_SPACING: Duration = Duration::from_millis(1300);
+const COMTRADE_MAX_ROWS: usize = 500;
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct GeoLine {
+    pub name: String,
+    /// Cable colour from the source map, or the lane class (Major/Middle/Minor).
+    pub tag: String,
+    /// Each path is a list of [lng, lat].
+    pub paths: Vec<Vec<[f32; 2]>>,
+}
+
+/// Drops points closer than `min_deg` to the previous kept point and rounds
+/// to 0.01°, which is far below what the globe can show.
+fn simplify(coords: &[serde_json::Value], min_deg: f64) -> Vec<[f32; 2]> {
+    let mut out: Vec<[f32; 2]> = Vec::new();
+    let n = coords.len();
+    for (i, c) in coords.iter().enumerate() {
+        let (Some(lng), Some(lat)) = (c.get(0).and_then(|v| v.as_f64()), c.get(1).and_then(|v| v.as_f64())) else {
+            continue;
+        };
+        let p = [((lng * 100.0).round() / 100.0) as f32, ((lat * 100.0).round() / 100.0) as f32];
+        let keep = match out.last() {
+            None => true,
+            Some(q) => i == n - 1 || ((p[0] - q[0]).abs() as f64 + (p[1] - q[1]).abs() as f64) >= min_deg,
+        };
+        if keep {
+            out.push(p);
+        }
+    }
+    out
+}
+
+fn lines_of(geometry: &serde_json::Value, min_deg: f64) -> Vec<Vec<[f32; 2]>> {
+    let coords = &geometry["coordinates"];
+    let parts: Vec<&serde_json::Value> = match geometry["type"].as_str() {
+        Some("LineString") => vec![coords],
+        Some("MultiLineString") => coords.as_array().map(|a| a.iter().collect()).unwrap_or_default(),
+        _ => vec![],
+    };
+    parts
+        .into_iter()
+        .filter_map(|p| p.as_array())
+        .map(|p| simplify(p, min_deg))
+        .filter(|p| p.len() >= 2)
+        .collect()
+}
+
+#[tauri::command]
+pub async fn flow_geo(state: tauri::State<'_, AppState>, layer: String) -> Result<Vec<GeoLine>, String> {
+    let key = format!("geo-{layer}");
+    if let Some(hit) = state.cache.get::<Vec<GeoLine>>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    let (url, min_deg) = match layer.as_str() {
+        "cables" => (CABLES_URL, 0.15),
+        "lanes" => (LANES_URL, 0.3),
+        _ => return Err(format!("unknown layer {layer}")),
+    };
+    let v: serde_json::Value = state
+        .http
+        .get(url)
+        .timeout(Duration::from_secs(90))
+        .send()
+        .await
+        .map_err(|e| format!("{layer}: {e}"))?
+        .json()
+        .await
+        .map_err(|e| format!("{layer}: {e}"))?;
+    let features = v["features"].as_array().cloned().unwrap_or_default();
+    let out: Vec<GeoLine> = features
+        .iter()
+        .map(|f| {
+            let p = &f["properties"];
+            let (name, tag) = if layer == "cables" {
+                (p["name"].as_str().unwrap_or("").to_string(), p["color"].as_str().unwrap_or("#888").to_string())
+            } else {
+                let t = p["Type"].as_str().unwrap_or("Minor").to_string();
+                (format!("{t} shipping lane"), t)
+            };
+            GeoLine { name, tag, paths: lines_of(&f["geometry"], min_deg) }
+        })
+        .filter(|g| !g.paths.is_empty())
+        .collect();
+    state.cache.put(&key, &out, true).await;
+    Ok(out)
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct TradeRow {
+    /// Comtrade country codes (mostly ISO numeric; 0 = World).
+    pub reporter: u32,
+    pub partner: u32,
+    pub year: i32,
+    /// US dollars.
+    pub value: f64,
+    /// Net weight in kg, when reported.
+    pub weight: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct TradeData {
+    pub cmd: String,
+    pub flow: String,
+    pub rows: Vec<TradeRow>,
+    /// Reporters with no data in the last few years.
+    pub missing: Vec<u32>,
+}
+
+async fn comtrade(state: &AppState, query: &str) -> Result<Vec<serde_json::Value>, String> {
+    let url = format!("{COMTRADE_URL}?{query}");
+    let mut last_err = String::new();
+    for attempt in 0..4 {
+        let text = {
+            let mut last = state.comtrade_gate.lock().await;
+            if let Some(t) = *last {
+                let since = t.elapsed();
+                if since < COMTRADE_SPACING {
+                    tokio::time::sleep(COMTRADE_SPACING - since).await;
+                }
+            }
+            let r = async {
+                state
+                    .http
+                    .get(&url)
+                    .timeout(Duration::from_secs(60))
+                    .send()
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .text()
+                    .await
+                    .map_err(|e| e.to_string())
+            }
+            .await;
+            *last = Some(Instant::now());
+            r
+        };
+        match text.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string())) {
+            Ok(v) => {
+                if let Some(rows) = v["data"].as_array() {
+                    return Ok(rows.clone());
+                }
+                last_err = v["message"].as_str().or(v["error"].as_str()).unwrap_or("no data").to_string();
+            }
+            Err(e) => last_err = e,
+        }
+        tokio::time::sleep(Duration::from_secs(2 * (attempt + 1))).await;
+    }
+    Err(format!("UN Comtrade: {last_err}"))
+}
+
+fn parse_rows(rows: &[serde_json::Value]) -> Vec<TradeRow> {
+    rows.iter()
+        .filter_map(|r| {
+            Some(TradeRow {
+                reporter: r["reporterCode"].as_u64()? as u32,
+                partner: r["partnerCode"].as_u64()? as u32,
+                year: r["refYear"].as_i64()? as i32,
+                value: r["primaryValue"].as_f64()?,
+                weight: r["netWgt"].as_f64().filter(|w| *w > 0.0),
+            })
+        })
+        .collect()
+}
+
+/// Trade of `cmd` (an HS code, or TOTAL) in direction `flow` (M imports,
+/// X exports) for each reporter, by partner, from the most recent of the
+/// last three years that the reporter has published.
+#[tauri::command]
+pub async fn trade_flows(
+    state: tauri::State<'_, AppState>,
+    reporters: Vec<u32>,
+    cmd: String,
+    flow: String,
+) -> Result<TradeData, String> {
+    let mut sorted = reporters.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    let key = format!(
+        "trade-{cmd}-{flow}-{}",
+        sorted.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("-")
+    );
+    if let Some(hit) = state.cache.get::<TradeData>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+
+    // Whole-economy trade has ~200 partners per reporter: one per call.
+    let chunk = if cmd == "TOTAL" { 1 } else { 5 };
+    let this_year = chrono::Utc::now().year();
+    let mut rows: Vec<TradeRow> = Vec::new();
+    let mut pending: BTreeSet<u32> = sorted.iter().copied().collect();
+    let mut first_err: Option<String> = None;
+
+    for year in (this_year - 3..this_year).rev() {
+        if pending.is_empty() {
+            break;
+        }
+        let batch: Vec<u32> = pending.iter().copied().collect();
+        for group in batch.chunks(chunk) {
+            let list = group.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(",");
+            let query = format!(
+                "reporterCode={list}&period={year}&cmdCode={cmd}&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0"
+            );
+            match comtrade(&state, &query).await {
+                Ok(raw) => {
+                    if raw.len() >= COMTRADE_MAX_ROWS {
+                        eprintln!("[comtrade] {query}: hit the {COMTRADE_MAX_ROWS}-row cap, smallest partners dropped");
+                    }
+                    let parsed = parse_rows(&raw);
+                    let found: BTreeSet<u32> = parsed.iter().map(|r| r.reporter).collect();
+                    for r in &found {
+                        pending.remove(r);
+                    }
+                    rows.extend(parsed);
+                }
+                Err(e) => {
+                    first_err.get_or_insert(e);
+                }
+            }
+        }
+    }
+
+    if rows.is_empty() {
+        return Err(first_err.unwrap_or_else(|| "UN Comtrade returned no data".into()));
+    }
+    // Keep one year per reporter (the loop already does, but be explicit).
+    let mut year_of: HashMap<u32, i32> = HashMap::new();
+    for r in &rows {
+        let y = year_of.entry(r.reporter).or_insert(r.year);
+        *y = (*y).max(r.year);
+    }
+    rows.retain(|r| year_of.get(&r.reporter) == Some(&r.year));
+
+    let out = TradeData { cmd, flow, rows, missing: pending.into_iter().collect() };
+    // Do not cache a result that partly failed, so it is retried next time.
+    if first_err.is_none() {
+        state.cache.put(&key, &out, true).await;
+    }
+    Ok(out)
+}

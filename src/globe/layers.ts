@@ -1,0 +1,113 @@
+// Keeps the globe's flow layers in step with the layer toggles.
+import { useEffect, useMemo } from "react";
+import { useStore } from "../state/store";
+import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
+import { centroid, COMMODITIES, FLOW_COLORS, type Flow } from "../lib/flows";
+import { countryName } from "../lib/countries";
+import { fmtBig } from "../lib/markets";
+import { refreshArcs, setFlows, type Arc, type PathLine } from "./engine";
+
+/** Arcs drawn per commodity: more becomes unreadable. */
+const MAX_ARCS = 70;
+const TRADE_PARTNERS = 12;
+
+function toArc(f: Flow, color: string, max: number, label: string): Arc | null {
+  const a = centroid(f.from);
+  const b = centroid(f.to);
+  if (!a || !b) return null;
+  return {
+    from: f.from,
+    to: f.to,
+    startLng: a[0],
+    startLat: a[1],
+    endLng: b[0],
+    endLat: b[1],
+    color,
+    weight: Math.sqrt(f.value / max),
+    label,
+  };
+}
+
+function commodityArcs(key: "oil" | "lng", flows: Flow[]): Arc[] {
+  const c = COMMODITIES[key];
+  const top = flows.slice(0, MAX_ARCS);
+  const max = top[0]?.value ?? 1;
+  return top
+    .map((f) => {
+      const vol = c.perDay && f.weight ? ` · ≈${Math.round(c.perDay(f.weight)).toLocaleString("en-US")} kb/d` : "";
+      const label = `<div class="tip-metric">${c.label} · ${f.year}</div><div class="tip-name">${countryName(f.from)} → ${countryName(f.to)}</div><div class="tip-value">$${fmtBig(f.value)}${vol}</div>`;
+      return toArc(f, FLOW_COLORS[key], max, label);
+    })
+    .filter((a): a is Arc => !!a);
+}
+
+export interface LayerStatus {
+  loading: string[];
+  errors: string[];
+}
+
+export function useFlowLayers(): LayerStatus {
+  const layers = useStore((s) => s.layers);
+  const focus = useStore((s) => s.focus);
+  const selection = useStore((s) => s.selection);
+
+  const lanes = useGeoLayer("lanes", layers.lanes);
+  const cables = useGeoLayer("cables", layers.cables);
+  const oil = useCommodity("oil", layers.oil);
+  const lng = useCommodity("lng", layers.lng);
+  const tradeIso = layers.trade ? focus : null;
+  const trade = useTrade(tradeIso);
+
+  const paths = useMemo(() => {
+    const out: PathLine[] = [];
+    if (layers.lanes && lanes.data) {
+      for (const l of lanes.data)
+        for (const p of l.paths) out.push({ kind: `lane-${l.tag}` as PathLine["kind"], name: l.name, points: p });
+    }
+    if (layers.cables && cables.data) {
+      for (const c of cables.data) for (const p of c.paths) out.push({ kind: "cable", name: c.name, points: p });
+    }
+    return out;
+  }, [layers.lanes, layers.cables, lanes.data, cables.data]);
+
+  const arcs = useMemo(() => {
+    const out: Arc[] = [];
+    if (layers.oil && oil.data) out.push(...commodityArcs("oil", oil.data.flows));
+    if (layers.lng && lng.data) out.push(...commodityArcs("lng", lng.data.flows));
+    if (layers.trade && trade.data && tradeIso) {
+      const { exports, imports } = trade.data;
+      const max = Math.max(exports.partners[0]?.value ?? 1, imports.partners[0]?.value ?? 1);
+      const tip = (dir: string, from: string, to: string, v: number, share: number, year: number | null) =>
+        `<div class="tip-metric">${dir} · ${year ?? ""}</div><div class="tip-name">${countryName(from)} → ${countryName(to)}</div><div class="tip-value">$${fmtBig(v)}<span> · ${(share * 100).toFixed(1)}% of total</span></div>`;
+      for (const p of exports.partners.slice(0, TRADE_PARTNERS)) {
+        const a = toArc({ from: tradeIso, to: p.iso3, value: p.value, weight: null, year: exports.year ?? 0 }, FLOW_COLORS.exports, max,
+          tip("Exports", tradeIso, p.iso3, p.value, p.share, exports.year));
+        if (a) out.push(a);
+      }
+      for (const p of imports.partners.slice(0, TRADE_PARTNERS)) {
+        const a = toArc({ from: p.iso3, to: tradeIso, value: p.value, weight: null, year: imports.year ?? 0 }, FLOW_COLORS.imports, max,
+          tip("Imports", p.iso3, tradeIso, p.value, p.share, imports.year));
+        if (a) out.push(a);
+      }
+    }
+    return out;
+  }, [layers.oil, layers.lng, layers.trade, oil.data, lng.data, trade.data, tradeIso]);
+
+  useEffect(() => setFlows({ paths }), [paths]);
+  useEffect(() => setFlows({ arcs }), [arcs]);
+  useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
+  useEffect(refreshArcs, [selection]);
+
+  const loading: string[] = [];
+  const errors: string[] = [];
+  const track = (name: string, l: { loading: boolean; error: string | null }) => {
+    if (l.loading) loading.push(name);
+    if (l.error) errors.push(`${name}: ${l.error}`);
+  };
+  track("shipping lanes", lanes);
+  track("undersea cables", cables);
+  track("crude oil flows", oil);
+  track("LNG flows", lng);
+  if (tradeIso) track(`${countryName(tradeIso)} trade`, trade);
+  return { loading, errors };
+}

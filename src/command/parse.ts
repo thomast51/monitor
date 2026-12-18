@@ -7,21 +7,38 @@
 //   OPEN WIRE / LAYOUT DESK / POP
 //   AAPL / $MAR / GOLD    instrument → chart + quote ($ forces a ticker)
 //   FAV NVDA / UNFAV NVDA watchlist
+//   FLOWS OIL / FLOWS LNG  flow layers (also CABLES, LANES, TRADE CHN)
+//   CHOKE / CHOKE HORMUZ   chokepoints
 import { GROUPS, countryName, resolveCountry, searchCountries } from "../lib/countries";
 import { METRICS, findMetric, type Metric } from "../lib/metrics";
 import { PANELS, type PanelKind } from "../workspace/panels";
 import { LAYOUTS, type LayoutName } from "../workspace/dock";
 import { COMMODITY_ALIASES, TICKER_RE } from "../lib/markets";
 import { useStore } from "../state/store";
+import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
   GLOBE: "globe", MAP: "globe", COUNTRY: "country", COMPARE: "compare",
   NEWS: "news", WIRE: "news", RANKING: "ranking", RANK: "ranking", TABLE: "ranking",
   WATCHLIST: "watchlist", WATCH: "watchlist", CHART: "chart", PRICE: "chart", QUOTE: "quote",
+  FLOWS: "flows",
 };
+
+/** Words after FLOWS that name a layer. */
+const LAYER_WORDS: Record<string, LayerKey> = {
+  OIL: "oil", CRUDE: "oil", LNG: "lng", GAS: "lng", TRADE: "trade", CABLES: "cables", CABLE: "cables",
+  LANES: "lanes", SHIPPING: "lanes", CHOKE: "choke", CHOKEPOINTS: "choke",
+};
+
+/** Words after CHOKE that name a chokepoint. */
+function findChokepoint(t: string): string | undefined {
+  const w = t.toLowerCase();
+  if (w.length < 3) return;
+  return CHOKEPOINTS.find((c) => c.id.startsWith(w) || c.name.toLowerCase().split(/[\s&-]+/).some((p) => p.length > 3 && p.startsWith(w)))?.id;
+}
 
 export interface Parsed {
   keywords: Keyword[];
@@ -33,6 +50,10 @@ export interface Parsed {
   layout?: LayoutName;
   /** Market instrument (Yahoo symbol). */
   ticker?: string;
+  /** Flow layer named after FLOWS. */
+  layer?: LayerKey;
+  /** Chokepoint id named after CHOKE. */
+  chokepoint?: string;
   unknown: string[];
 }
 
@@ -55,6 +76,12 @@ export function parse(input: string): Parsed {
     if (prev === "LAYOUT" && !p.layout && (LAYOUTS as readonly string[]).includes(t.toLowerCase())) {
       p.layout = t.toLowerCase() as LayoutName;
       continue;
+    }
+
+    if (prev === "FLOWS" && !p.layer && LAYER_WORDS[t]) { p.layer = LAYER_WORDS[t]; continue; }
+    if (prev === "CHOKE" && !p.chokepoint) {
+      const id = findChokepoint(t);
+      if (id) { p.chokepoint = id; continue; }
     }
 
     // $ forces a ticker; watchlist symbols and commodity words are tickers too.
@@ -103,6 +130,11 @@ export function describe(p: Parsed): string | null {
     : p.countries.slice(0, 4).map((c) => countryName(c)).join(", ") + (p.countries.length > 4 ? ` +${p.countries.length - 4}` : "");
   const yrs = p.range ? ` · ${p.range[0] ?? ""}–${p.range[1] ?? "now"}` : "";
 
+  if (k.has("FLOWS")) return p.layer ? `Show ${p.layer === "oil" ? "crude oil" : p.layer === "lng" ? "LNG" : p.layer} flows on the globe` : "Open the Flows panel";
+  if (k.has("TRADE")) return p.countries[0] ? `Trade partners of ${countryName(p.countries[0])}` : "Show trade partners of the focused country";
+  if (k.has("CHOKE")) return p.chokepoint ? `Go to ${CHOKEPOINTS.find((c) => c.id === p.chokepoint)?.name}` : "Show the oil chokepoints";
+  if (k.has("CABLES")) return "Show undersea cables";
+  if (k.has("LANES")) return "Show shipping lanes";
   if (k.has("FAV")) return p.ticker ? `Add ${p.ticker} to the watchlist` : null;
   if (k.has("UNFAV")) return p.ticker ? `Remove ${p.ticker} from the watchlist` : null;
   if (p.ticker && !p.metric && !p.countries.length && !k.has("NEWS")) return `${p.ticker}: chart and quote`;
@@ -144,6 +176,14 @@ export function complete(input: string): Completion[] {
   if (prev === "OPEN" || prev === "POP") {
     for (const [w, k] of Object.entries(PANEL_WORDS)) if (w.startsWith(last)) out.push({ insert: w, label: w, hint: PANELS[k].title + " panel" });
     return out.slice(0, 8);
+  }
+  if (prev === "FLOWS") {
+    for (const [w, l] of Object.entries(LAYER_WORDS)) if (w.startsWith(last)) out.push({ insert: w, label: w, hint: `${l} layer` });
+    return out.slice(0, 8);
+  }
+  if (prev === "CHOKE") {
+    for (const c of CHOKEPOINTS) if (c.id.toUpperCase().startsWith(last)) out.push({ insert: c.id.toUpperCase(), label: c.id.toUpperCase(), hint: c.name });
+    return out;
   }
   if (prev === "LAYOUT") {
     for (const l of LAYOUTS) if (l.toUpperCase().startsWith(last)) out.push({ insert: l.toUpperCase(), label: l.toUpperCase(), hint: "Layout" });
