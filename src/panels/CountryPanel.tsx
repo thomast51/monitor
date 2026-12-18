@@ -113,8 +113,8 @@ export function CountryPanel() {
           {memberOf.length > 0 && <> · {memberOf.join(" · ")}</>}
         </div>
         <h1 className="country-title">
-          {notes?.thumbnail && <img className="country-flag" src={notes.thumbnail} alt="" />}
           <span>{countryName(focus)}</span>
+          {notes?.thumbnail && <img className="country-flag" src={notes.thumbnail} alt="" />}
         </h1>
         <button className="link" onClick={() => useStore.getState().flyTo(focus)}>
           Locate on globe
