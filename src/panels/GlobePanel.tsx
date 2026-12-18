@@ -13,6 +13,7 @@ import { Loader } from "../components/Loader";
 import { useFlowLayers } from "../globe/layers";
 import { onDetailStatus } from "../globe/detail";
 import { RegionOverlay } from "../globe/RegionOverlay";
+import { useCountryDragOut } from "../globe/DragOut";
 import { FLOW_COLORS, LAYERS } from "../lib/flows";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
@@ -163,9 +164,12 @@ export function GlobePanel() {
     return [...out.entries()];
   }, []);
 
+  const dragGhost = useCountryDragOut(wrapRef);
+
   return (
     <div className="globe-panel" ref={wrapRef}>
       <div ref={mountRef} className="globe-host" />
+      {dragGhost}
       {built < 1 && <Loader overlay label="Drawing the globe…" progress={built} />}
       {built >= 1 && detailStatus && !loading && <Loader compact label={detailStatus} />}
       {built >= 1 && (loading || flowStatus.loading.length > 0) && (

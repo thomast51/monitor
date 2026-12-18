@@ -47,6 +47,22 @@ export function openPanel(kind: PanelKind) {
   });
 }
 
+/** Opens (or moves) a panel into the dock group under a screen point,
+ *  as a tab there; elsewhere falls back to openPanel. */
+export function openPanelAt(kind: PanelKind, x: number, y: number) {
+  if (!dock || poppedOut.has(kind)) return openPanel(kind);
+  const target = document.elementFromPoint(x, y);
+  const group = target && dock.groups.find((g) => g.element.contains(target));
+  if (!group) return openPanel(kind);
+  const existing = dock.getPanel(kind);
+  if (existing) {
+    if (existing.group !== group) existing.api.moveTo({ group });
+    existing.api.setActive();
+    return;
+  }
+  dock.addPanel({ id: kind, component: kind, title: PANELS[kind].title, position: { referenceGroup: group, direction: "within" } });
+}
+
 const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
   chart: ["compare", "ranking", "country"],
   quote: ["country", "news"],
