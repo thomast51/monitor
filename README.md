@@ -24,12 +24,16 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - `NVDA`, `$MAR` (`$` forces a ticker when it collides with a country code), `GOLD`, `WTI`, `BRENT`
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
   - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
+  - `OPEN WORKBENCH`, `NIGHT`, `DAY`
 - **Globe**
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
   - Click the ocean to clear the selection.
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
+- **Workbench** (Analysis layout): pick metric A (and B), countries and a chart type: Line (B on a right axis), Indexed (first year = 100), Stacked, Bar (latest value) or Scatter (A across, B up, one dot per country). "Copy data" puts the chart's numbers on the clipboard as CSV.
+- **Drawing on statistics charts**: hover the Workbench, Compare or Country chart for the tool strip at its top right: trend line (shows the change and %), horizontal line, vertical line, zone, note. Click a drawing to select it, Delete removes it. Drawings stay with that chart (metric and type) while the app runs.
+- **Night edition**: the Night/Day button in the top bar, or `NIGHT` / `DAY`.
 - **Flows**: the globe's Layers button toggles shipping lanes, chokepoints, crude oil, LNG, trade (of the focused country) and undersea cables. The Flows panel holds the tables behind them; clicking a row selects the countries, so the News panel follows. Hover an arc for its value.
 - **Markets**
   - Watchlist: click a row to load it in the chart and quote panels, double-click to focus the chart. Add tickers with the search box at the top. It resets on every launch.

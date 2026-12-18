@@ -9,14 +9,11 @@ import Globe, { type GlobeInstance } from "globe.gl";
 import { DoubleSide, MeshBasicMaterial } from "three";
 import { useStore } from "../state/store";
 import { FEATURES, type CountryFeature } from "../lib/countries";
-import { makeScale, NO_DATA, PAPER, VERMILION, type Scale } from "../lib/color";
+import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type Scale } from "../lib/color";
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
 import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
 
-const OCEAN = "#D6DDD8";
-const STROKE = "rgba(22,21,19,0.55)";
-const SIDE = "#8E877A";
 /** Degrees between cap fill points: higher is much cheaper to build. */
 const CAP_RESOLUTION = 5;
 const BATCH = 18;
@@ -51,6 +48,7 @@ export const live = {
 // ---------- Flow layers ----------
 
 export interface Arc {
+  kind: "oil" | "lng" | "exports" | "imports";
   from: string;
   to: string;
   startLat: number;
@@ -78,12 +76,15 @@ const hexToRgba = (hex: string, a: number) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
-const PATH_STYLE: Record<PathLine["kind"], { color: string; dash: number; gap: number; time: number }> = {
-  "lane-Major": { color: "rgba(22,21,19,0.62)", dash: 0.012, gap: 0.006, time: 90000 },
-  "lane-Middle": { color: "rgba(22,21,19,0.38)", dash: 0.012, gap: 0.008, time: 120000 },
-  "lane-Minor": { color: "rgba(22,21,19,0.2)", dash: 1, gap: 0, time: 0 },
-  cable: { color: "rgba(47,95,138,0.5)", dash: 1, gap: 0, time: 0 },
-};
+function pathStyle(kind: PathLine["kind"]) {
+  const lane = (a: number) => `rgba(${FLOW.lane},${a})`;
+  switch (kind) {
+    case "lane-Major": return { color: lane(0.62), dash: 0.012, gap: 0.006, time: 90000 };
+    case "lane-Middle": return { color: lane(0.38), dash: 0.012, gap: 0.008, time: 120000 };
+    case "lane-Minor": return { color: lane(0.2), dash: 1, gap: 0, time: 0 };
+    default: return { color: hexToRgba(FLOW.cable, 0.5), dash: 1, gap: 0, time: 0 };
+  }
+}
 
 /** Arcs touching the selection stay vivid; the rest fade when a selection exists. */
 function arcAlpha(a: Arc) {
@@ -155,7 +156,8 @@ function initFlowLayers(globe: GlobeInstance) {
     .arcColor((d: object) => {
       const a = d as Arc;
       const alpha = arcAlpha(a);
-      return [hexToRgba(a.color, alpha * 0.35), hexToRgba(a.color, alpha)];
+      const color = FLOW[a.kind] ?? a.color;
+      return [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
     })
     .arcStroke((d: object) => 0.18 + 0.75 * (d as Arc).weight)
     // Height grows with distance but stays close to the surface: the default
@@ -175,15 +177,15 @@ function initFlowLayers(globe: GlobeInstance) {
     .pathPointLng((p: unknown) => (p as [number, number])[0])
     .pathPointAlt(BASE_ALT + 0.001)
     .pathStroke(null)
-    .pathColor((d: object) => PATH_STYLE[(d as PathLine).kind].color)
-    .pathDashLength((d: object) => PATH_STYLE[(d as PathLine).kind].dash)
-    .pathDashGap((d: object) => PATH_STYLE[(d as PathLine).kind].gap)
-    .pathDashAnimateTime((d: object) => PATH_STYLE[(d as PathLine).kind].time)
+    .pathColor((d: object) => pathStyle((d as PathLine).kind).color)
+    .pathDashLength((d: object) => pathStyle((d as PathLine).kind).dash)
+    .pathDashGap((d: object) => pathStyle((d as PathLine).kind).gap)
+    .pathDashAnimateTime((d: object) => pathStyle((d as PathLine).kind).time)
     .pathTransitionDuration(0)
     .pathLabel((d: object) => `<div class="globe-tip"><div class="tip-name">${(d as PathLine).name}</div></div>`)
     .ringLat("lat")
     .ringLng("lng")
-    .ringColor(() => (t: number) => `rgba(200,54,30,${0.9 * (1 - t)})`)
+    .ringColor(() => (t: number) => hexToRgba(VERMILION, 0.9 * (1 - t)))
     .ringMaxRadius(2.6)
     .ringPropagationSpeed(1.6)
     .ringRepeatPeriod(1700)
@@ -304,6 +306,18 @@ export function getEngine(): Engine {
   refresh();
   buildProgressively(engine);
   return engine;
+}
+
+/** Re-applies the palette after a theme change. */
+export function applyGlobeTheme() {
+  const g = engine?.globe;
+  if (!g) return;
+  g.backgroundColor(PAPER);
+  (g.globeMaterial() as MeshBasicMaterial).color.set(OCEAN);
+  refresh();
+  g.pathColor(g.pathColor());
+  g.ringColor(g.ringColor());
+  refreshArcs();
 }
 
 /** Puts the globe into a panel's container. Returns the detach function. */

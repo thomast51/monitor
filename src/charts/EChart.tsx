@@ -1,59 +1,93 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as echarts from "echarts";
-import { GRAPHITE, INK, PAPER, RULE, SERIES } from "../lib/color";
+import * as C from "../lib/color";
+import { DrawLayer } from "./DrawLayer";
 
 const MONO = "'IBM Plex Mono', monospace";
 const SANS = "'IBM Plex Sans Condensed', 'IBM Plex Sans', sans-serif";
 
-echarts.registerTheme("atlas", {
-  color: SERIES,
-  backgroundColor: "transparent",
-  textStyle: { fontFamily: SANS, color: INK },
-  grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
-  categoryAxis: {
-    axisLine: { lineStyle: { color: INK } },
-    axisTick: { lineStyle: { color: INK } },
-    axisLabel: { color: GRAPHITE, fontFamily: MONO, fontSize: 10 },
-    splitLine: { show: false },
-  },
-  valueAxis: {
-    axisLine: { show: false },
-    axisTick: { show: false },
-    axisLabel: { color: GRAPHITE, fontFamily: MONO, fontSize: 10 },
-    splitLine: { lineStyle: { color: RULE, width: 0.75 } },
-  },
-  line: { symbol: "none", lineStyle: { width: 1.75 } },
-  tooltip: {
-    backgroundColor: PAPER,
-    borderColor: INK,
-    borderWidth: 1,
-    padding: [6, 8],
-    textStyle: { color: INK, fontFamily: MONO, fontSize: 11 },
-    extraCssText: "border-radius:0;box-shadow:none;",
-  },
-  legend: { textStyle: { color: INK, fontFamily: SANS, fontSize: 11 } },
-});
+/** Registers the ECharts theme for the active palette, once per theme. */
+const registered = new Set<string>();
+function themeName(): string {
+  const name = `atlas-${C.THEME}`;
+  if (registered.has(name)) return name;
+  echarts.registerTheme(name, {
+    color: C.SERIES,
+    backgroundColor: "transparent",
+    textStyle: { fontFamily: SANS, color: C.INK },
+    grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+    categoryAxis: {
+      axisLine: { lineStyle: { color: C.INK } },
+      axisTick: { lineStyle: { color: C.INK } },
+      axisLabel: { color: C.GRAPHITE, fontFamily: MONO, fontSize: 10 },
+      splitLine: { show: false },
+    },
+    valueAxis: {
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: C.GRAPHITE, fontFamily: MONO, fontSize: 10 },
+      splitLine: { lineStyle: { color: C.RULE, width: 0.75 } },
+      nameTextStyle: { color: C.GRAPHITE, fontFamily: SANS, fontSize: 11 },
+    },
+    logAxis: {
+      axisLabel: { color: C.GRAPHITE, fontFamily: MONO, fontSize: 10 },
+      splitLine: { lineStyle: { color: C.RULE, width: 0.75 } },
+      nameTextStyle: { color: C.GRAPHITE, fontFamily: SANS, fontSize: 11 },
+    },
+    line: { symbol: "none", lineStyle: { width: 1.75 } },
+    tooltip: {
+      backgroundColor: C.PAPER,
+      borderColor: C.INK,
+      borderWidth: 1,
+      padding: [6, 8],
+      textStyle: { color: C.INK, fontFamily: MONO, fontSize: 11 },
+      extraCssText: "border-radius:0;box-shadow:none;",
+    },
+    legend: { textStyle: { color: C.INK, fontFamily: SANS, fontSize: 11 }, pageTextStyle: { color: C.GRAPHITE } },
+  });
+  registered.add(name);
+  return name;
+}
 
-export function EChart({ option, className }: { option: echarts.EChartsOption; className?: string }) {
+export function EChart({
+  option,
+  className,
+  drawKey,
+  formatY,
+}: {
+  option: echarts.EChartsOption;
+  className?: string;
+  /** Enables the drawing tools; drawings are kept per key for the session. */
+  drawKey?: string;
+  /** Formats values in drawing labels. */
+  formatY?: (v: number) => string;
+}) {
   const el = useRef<HTMLDivElement>(null);
-  const chart = useRef<echarts.ECharts | null>(null);
+  const [chart, setChart] = useState<echarts.ECharts | null>(null);
 
   useEffect(() => {
     if (!el.current) return;
-    const c = echarts.init(el.current, "atlas", { renderer: "canvas" });
-    chart.current = c;
+    const c = echarts.init(el.current, themeName(), { renderer: "canvas" });
+    setChart(c);
     const ro = new ResizeObserver(() => c.resize());
     ro.observe(el.current);
     return () => {
       ro.disconnect();
       c.dispose();
-      chart.current = null;
+      setChart(null);
     };
   }, []);
 
   useEffect(() => {
-    chart.current?.setOption(option, { notMerge: true });
-  }, [option]);
+    chart?.setOption(option, { notMerge: true });
+  }, [chart, option]);
 
-  return <div ref={el} className={className ?? "chart"} />;
+  return (
+    <div className={className ?? "chart"}>
+      <div className="echart-inner">
+        <div ref={el} className="echart-canvas" />
+        {drawKey && <DrawLayer chart={chart} drawKey={drawKey} formatY={formatY} />}
+      </div>
+    </div>
+  );
 }

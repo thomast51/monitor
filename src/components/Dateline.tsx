@@ -74,9 +74,24 @@ export function Dateline() {
           </button>
         ))}
       </div>
+      <ThemeToggle />
       <button className="dl-command" onClick={() => window.dispatchEvent(new Event("monitor:command"))}>
         Command <kbd>Ctrl K</kbd>
       </button>
     </header>
+  );
+}
+
+function ThemeToggle() {
+  const theme = useStore((s) => s.theme);
+  const night = theme === "night";
+  return (
+    <button
+      className="dl-theme"
+      title={night ? "Day edition (paper)" : "Night edition (dark)"}
+      onClick={() => useStore.getState().setTheme(night ? "day" : "night")}
+    >
+      {night ? "Day" : "Night"}
+    </button>
   );
 }

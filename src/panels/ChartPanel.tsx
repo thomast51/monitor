@@ -4,17 +4,16 @@ import { useStore } from "../state/store";
 import { changeOf, markets, type QuoteMeta } from "../lib/api";
 import { RANGES, fmtPct, fmtPrice } from "../lib/markets";
 import { Loader } from "../components/Loader";
+import * as C from "../lib/color";
 
-const INK = "#161513";
-const GRAPHITE = "#5E5A52";
-const RULE = "#D9D0BE";
-const PAPER = "#F2ECE1";
-const UP = "#2F6B4F";
-const DOWN = "#C8361E";
-const ACCENT = "#C8361E";
 const MONO = "IBM Plex Mono";
 
-const STYLES: DeepPartial<Styles> = {
+/** KLineChart styles from the active palette (day or night). */
+function chartStyles(): DeepPartial<Styles> {
+  const INK = C.INK, GRAPHITE = C.GRAPHITE, RULE = C.RULE, PAPER = C.PAPER;
+  const UP = C.UP, DOWN = C.VERMILION, ACCENT = C.VERMILION;
+  const S = C.SERIES;
+  return {
   grid: {
     horizontal: { color: RULE, style: "dashed", dashedValue: [2, 3] },
     vertical: { show: false },
@@ -25,7 +24,7 @@ const STYLES: DeepPartial<Styles> = {
       upBorderColor: UP, downBorderColor: DOWN, noChangeBorderColor: GRAPHITE,
       upWickColor: UP, downWickColor: DOWN, noChangeWickColor: GRAPHITE,
     },
-    area: { lineColor: INK, lineSize: 1.5, backgroundColor: [{ offset: 0, color: "rgba(22,21,19,0.10)" }, { offset: 1, color: "rgba(22,21,19,0)" }] },
+    area: { lineColor: INK, lineSize: 1.5, backgroundColor: [{ offset: 0, color: C.alpha(INK, 0.1) }, { offset: 1, color: C.alpha(INK, 0) }] },
     priceMark: {
       high: { color: GRAPHITE, textFamily: MONO },
       low: { color: GRAPHITE, textFamily: MONO },
@@ -42,9 +41,9 @@ const STYLES: DeepPartial<Styles> = {
   },
   indicator: {
     lines: [
-      { color: INK }, { color: ACCENT }, { color: "#2D6E7E" }, { color: "#B8862B" }, { color: "#6B4C7A" },
+      { color: S[0] }, { color: S[1] }, { color: S[2] }, { color: S[3] }, { color: S[4] },
     ],
-    bars: [{ upColor: "rgba(47,107,79,0.45)", downColor: "rgba(200,54,30,0.45)", noChangeColor: RULE }],
+    bars: [{ upColor: C.alpha(UP, 0.45), downColor: C.alpha(DOWN, 0.45), noChangeColor: RULE }],
     tooltip: { title: { color: INK, family: MONO }, legend: { color: GRAPHITE, family: MONO } },
     lastValueMark: { text: { family: MONO, borderRadius: 0 } },
   },
@@ -58,7 +57,7 @@ const STYLES: DeepPartial<Styles> = {
     tickLine: { color: INK },
     tickText: { color: GRAPHITE, family: MONO, size: 10 },
   },
-  separator: { color: INK, activeBackgroundColor: "rgba(200,54,30,0.15)" },
+  separator: { color: INK, activeBackgroundColor: C.alpha(ACCENT, 0.15) },
   crosshair: {
     horizontal: {
       line: { color: GRAPHITE, dashedValue: [3, 3] },
@@ -70,13 +69,14 @@ const STYLES: DeepPartial<Styles> = {
     },
   },
   overlay: {
-    point: { color: ACCENT, borderColor: "rgba(200,54,30,0.3)", activeColor: ACCENT, activeBorderColor: "rgba(200,54,30,0.4)" },
+    point: { color: ACCENT, borderColor: C.alpha(ACCENT, 0.3), activeColor: ACCENT, activeBorderColor: C.alpha(ACCENT, 0.4) },
     line: { color: ACCENT, size: 1.25 },
-    rect: { color: "rgba(200,54,30,0.08)", borderColor: ACCENT },
-    polygon: { color: "rgba(200,54,30,0.08)", borderColor: ACCENT },
+    rect: { color: C.alpha(ACCENT, 0.08), borderColor: ACCENT },
+    polygon: { color: C.alpha(ACCENT, 0.08), borderColor: ACCENT },
     text: { family: MONO, color: PAPER, backgroundColor: ACCENT, borderColor: ACCENT, borderRadius: 0 },
   },
-};
+  };
+}
 
 /** Drawing tools offered in the left rail. */
 const TOOLS: { name: string; label: string; title: string }[] = [
@@ -144,7 +144,7 @@ export function ChartPanel() {
   // Create the chart once.
   useEffect(() => {
     if (!el.current) return;
-    const chart = init(el.current, { styles: STYLES, locale: "en-US", timezone: "America/New_York" });
+    const chart = init(el.current, { styles: chartStyles(), locale: "en-US", timezone: "America/New_York" });
     if (!chart) return;
     chartRef.current = chart;
     if (import.meta.env.DEV) Object.assign(window, { __chart: chart });

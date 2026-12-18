@@ -11,7 +11,8 @@ import { refreshArcs, setFlows, type Arc, type PathLine } from "./engine";
 const MAX_ARCS = 70;
 const TRADE_PARTNERS = 12;
 
-function toArc(f: Flow, color: string, max: number, label: string): Arc | null {
+function toArc(f: Flow, kind: Arc["kind"], max: number, label: string): Arc | null {
+  const color = FLOW_COLORS[kind];
   const a = centroid(f.from);
   const b = centroid(f.to);
   if (!a || !b) return null;
@@ -22,6 +23,7 @@ function toArc(f: Flow, color: string, max: number, label: string): Arc | null {
     startLat: a[1],
     endLng: b[0],
     endLat: b[1],
+    kind,
     color,
     weight: Math.sqrt(f.value / max),
     label,
@@ -36,7 +38,7 @@ function commodityArcs(key: "oil" | "lng", flows: Flow[]): Arc[] {
     .map((f) => {
       const vol = c.perDay && f.weight ? ` · ≈${Math.round(c.perDay(f.weight)).toLocaleString("en-US")} kb/d` : "";
       const label = `<div class="tip-metric">${c.label} · ${f.year}</div><div class="tip-name">${countryName(f.from)} → ${countryName(f.to)}</div><div class="tip-value">$${fmtBig(f.value)}${vol}</div>`;
-      return toArc(f, FLOW_COLORS[key], max, label);
+      return toArc(f, key, max, label);
     })
     .filter((a): a is Arc => !!a);
 }
@@ -80,12 +82,12 @@ export function useFlowLayers(): LayerStatus {
       const tip = (dir: string, from: string, to: string, v: number, share: number, year: number | null) =>
         `<div class="tip-metric">${dir} · ${year ?? ""}</div><div class="tip-name">${countryName(from)} → ${countryName(to)}</div><div class="tip-value">$${fmtBig(v)}<span> · ${(share * 100).toFixed(1)}% of total</span></div>`;
       for (const p of exports.partners.slice(0, TRADE_PARTNERS)) {
-        const a = toArc({ from: tradeIso, to: p.iso3, value: p.value, weight: null, year: exports.year ?? 0 }, FLOW_COLORS.exports, max,
+        const a = toArc({ from: tradeIso, to: p.iso3, value: p.value, weight: null, year: exports.year ?? 0 }, "exports", max,
           tip("Exports", tradeIso, p.iso3, p.value, p.share, exports.year));
         if (a) out.push(a);
       }
       for (const p of imports.partners.slice(0, TRADE_PARTNERS)) {
-        const a = toArc({ from: p.iso3, to: tradeIso, value: p.value, weight: null, year: imports.year ?? 0 }, FLOW_COLORS.imports, max,
+        const a = toArc({ from: p.iso3, to: tradeIso, value: p.value, weight: null, year: imports.year ?? 0 }, "imports", max,
           tip("Imports", p.iso3, tradeIso, p.value, p.share, imports.year));
         if (a) out.push(a);
       }

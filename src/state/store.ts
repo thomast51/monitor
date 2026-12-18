@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { DEFAULT_METRIC } from "../lib/metrics";
 import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
 import type { LayerKey } from "../lib/flows";
+import type { Theme } from "../lib/color";
 
 export type ChartType = "line" | "bar";
 export type NewsCategory = "all" | "world" | "finance";
@@ -34,6 +35,19 @@ export interface SharedState {
   chokepoint: string | null;
   /** Active tab of the Flows panel. */
   flowsTab: FlowsTab;
+  /** Day (paper) or night edition. */
+  theme: Theme;
+  /** Workbench chart settings (metric B "" = none). */
+  workbench: WorkbenchConfig;
+}
+
+export type WorkbenchKind = "line" | "indexed" | "stacked" | "bar" | "scatter";
+export interface WorkbenchConfig {
+  a: string | null;
+  b: string;
+  kind: WorkbenchKind;
+  log: boolean;
+  sizeByPop: boolean;
 }
 
 export type FlowsTab = "oil" | "lng" | "trade" | "choke";
@@ -55,6 +69,8 @@ export interface Actions {
   setChokepoint: (id: string | null) => void;
   /** Shows a Flows tab, turning its globe layer on. */
   setFlowsTab: (tab: FlowsTab) => void;
+  setTheme: (t: Theme) => void;
+  setWorkbench: (patch: Partial<WorkbenchConfig>) => void;
   setSymbol: (symbol: string) => void;
   addFavourite: (symbol: string, label?: string) => void;
   removeFavourite: (symbol: string) => void;
@@ -63,7 +79,7 @@ export interface Actions {
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench",
 ];
 
 export const useStore = create<SharedState & Actions>((set, get) => ({
@@ -81,6 +97,8 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false },
   chokepoint: null,
   flowsTab: "oil",
+  theme: "day",
+  workbench: { a: null, b: "", kind: "line", log: false, sizeByPop: true },
 
   setMetric: (metric) => set({ metric }),
   select: (iso3, mode = "replace") => {
@@ -101,6 +119,8 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   flyToPoint: (lat, lng) => set({ flyTarget: { lat, lng, n: (get().flyTarget?.n ?? 0) + 1 } }),
   setLayer: (key, on) => set({ layers: { ...get().layers, [key]: on ?? !get().layers[key] } }),
   setChokepoint: (chokepoint) => set(chokepoint ? { chokepoint, flowsTab: "choke" } : { chokepoint }),
+  setTheme: (theme) => set({ theme }),
+  setWorkbench: (patch) => set({ workbench: { ...get().workbench, ...patch } }),
   setFlowsTab: (flowsTab) => set({ flowsTab, layers: { ...get().layers, [flowsTab]: true } }),
   setSymbol: (symbol) => set({ symbol: symbol.toUpperCase() }),
   addFavourite: (symbol, label) => {
@@ -118,3 +138,6 @@ export function pickShared(s: SharedState): SharedState {
   for (const k of SHARED_KEYS) out[k] = s[k];
   return out as unknown as SharedState;
 }
+
+// Dev only: lets the debugging scripts drive the real store instance.
+if (import.meta.env.DEV) (window as unknown as { __store: typeof useStore }).__store = useStore;

@@ -8,6 +8,8 @@ export function run(p: Parsed) {
   const k = new Set(p.keywords);
   const cs = p.countries;
 
+  if (k.has("NIGHT")) return s.setTheme("night");
+  if (k.has("DAY")) return s.setTheme("day");
   if (k.has("FLOWS")) {
     if (p.layer === "oil" || p.layer === "lng" || p.layer === "trade" || p.layer === "choke") s.setFlowsTab(p.layer);
     else if (p.layer) s.setLayer(p.layer, true);

@@ -52,6 +52,7 @@ const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
   news: ["quote", "watchlist", "country"],
   globe: ["chart"],
   flows: ["compare", "ranking", "news", "country"],
+  workbench: ["compare", "ranking", "chart", "country"],
 };
 
 export function applyLayout(name: LayoutName) {
@@ -116,13 +117,14 @@ export function applyLayout(name: LayoutName) {
     size("news", { w: 0.38 });
     size("country", { h: 0.42 });
   } else {
-    add("compare");
-    add("ranking", "compare", "right");
-    add("globe", "compare", "below");
+    add("workbench");
+    add("compare", "workbench", "within");
+    add("ranking", "workbench", "right");
+    add("globe", "workbench", "below");
     add("country", "globe", "right");
-    size("ranking", { w: 0.3 });
-    size("globe", { h: 0.45 });
-    size("country", { w: 0.35 });
+    d.getPanel("workbench")?.api.setActive();
+    size("workbench", { w: 0.66, h: 0.6 });
+    size("globe", { w: 0.4 });
   }
 }
 

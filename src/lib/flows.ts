@@ -14,13 +14,7 @@ export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
   { key: "cables", label: "Undersea cables", hint: "Submarine telecom cables" },
 ];
 
-export const FLOW_COLORS = {
-  oil: "#4A3423",
-  lng: "#2F5F8A",
-  exports: "#C8361E",
-  imports: "#2F6B4F",
-  cable: "#2F5F8A",
-};
+export { FLOW as FLOW_COLORS } from "./color";
 
 // ---------- API ----------
 

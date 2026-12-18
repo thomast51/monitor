@@ -127,7 +127,14 @@ export function ComparePanel() {
         </div>
       ) : (
         <>
-          {option && <EChart option={option} className="chart chart-fill" />}
+          {option && (
+            <EChart
+              option={option}
+              className="chart chart-fill"
+              drawKey={`compare:${metricCode}:${type}`}
+              formatY={(v) => fmtValue(v, metric?.unit)}
+            />
+          )}
           <table className="grid-table">
             <thead>
               <tr>

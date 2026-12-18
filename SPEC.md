@@ -159,10 +159,10 @@ POP                     Pop the focused panel out into its own window
 - Done: shipping lanes (Benden 2022, CC BY 4.0), 11 chokepoints, undersea cables, crude oil and LNG arcs (importer-reported, UN Comtrade), goods trade of the focused country, animated dashes, stroke scaled by value; Flows panel and layout; FLOWS/TRADE/CHOKE/CABLES/LANES commands
 - Not done: migration (no good free bilateral source), live AIS ships (needs a free AISStream.io key)
 
-### Phase 4: Workbench
-- Drawing tools on statistics charts
-- Custom chart builder panel (metrics × countries × chart type)
-- Night edition theme
+### Phase 4: Workbench: done
+- Drawing tools on statistics charts (Workbench, Compare, Country): trend line with change and %, horizontal and vertical lines, zones, notes; stored in data space per chart, for the session
+- Workbench panel: metric A and optional B × countries × Line / Indexed / Stacked / Bar / Scatter (dot area by population, log X), copy data as CSV
+- Night edition: one palette swapped for CSS, charts, stock chart and globe; NIGHT / DAY commands and a top-bar toggle
 
 ---
 

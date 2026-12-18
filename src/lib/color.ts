@@ -1,20 +1,72 @@
 // Atlas colour system. Ramps are tuned to sit on the paper background.
 
-export const INK = "#161513";
-export const PAPER = "#F2ECE1";
-export const PAPER_2 = "#E8E0D0";
-export const GRAPHITE = "#5E5A52";
-export const RULE = "#CFC6B4";
-export const VERMILION = "#C8361E";
-export const NO_DATA = "#DCD3C1";
+export type Theme = "day" | "night";
 
-/** Light → dark, paper to ink-teal. */
-export const SEQ = ["#EAE0C8", "#D2D5BA", "#AFC3AC", "#83AA9E", "#598B89", "#356A71", "#1C4752"];
-/** Vermilion (negative) ↔ teal (positive), paper in the middle. */
-export const DIV = ["#9E2E1B", "#C7624A", "#E3A88C", "#EFE5D2", "#A2C3B6", "#5B8F8C", "#1C4752"];
+interface Palette {
+  ink: string; paper: string; paper2: string; graphite: string; rule: string; vermilion: string; up: string;
+  noData: string; ocean: string; stroke: string; side: string;
+  seq: string[]; div: string[]; series: string[];
+  flow: { oil: string; lng: string; exports: string; imports: string; cable: string; lane: string };
+}
 
-/** Categorical series colours for comparisons (ink-first, editorial). */
-export const SERIES = [INK, VERMILION, "#2D6E7E", "#B8862B", "#6B4C7A", "#5F7A3A", "#8A8578", "#A0522D"];
+const DAY: Palette = {
+  ink: "#161513", paper: "#F2ECE1", paper2: "#E8E0D0", graphite: "#5E5A52", rule: "#CFC6B4",
+  vermilion: "#C8361E", up: "#2F6B4F",
+  noData: "#DCD3C1", ocean: "#D6DDD8", stroke: "rgba(22,21,19,0.55)", side: "#8E877A",
+  /** Light → dark, paper to ink-teal. */
+  seq: ["#EAE0C8", "#D2D5BA", "#AFC3AC", "#83AA9E", "#598B89", "#356A71", "#1C4752"],
+  /** Vermilion (negative) ↔ teal (positive), paper in the middle. */
+  div: ["#9E2E1B", "#C7624A", "#E3A88C", "#EFE5D2", "#A2C3B6", "#5B8F8C", "#1C4752"],
+  /** Categorical series colours for comparisons (ink-first, editorial). */
+  series: ["#161513", "#C8361E", "#2D6E7E", "#B8862B", "#6B4C7A", "#5F7A3A", "#8A8578", "#A0522D"],
+  flow: { oil: "#4A3423", lng: "#2F5F8A", exports: "#C8361E", imports: "#2F6B4F", cable: "#2F5F8A", lane: "22,21,19" },
+};
+
+/** Night edition: ink paper, paper-coloured type; ramps run dark → bright. */
+const NIGHT: Palette = {
+  ink: "#ECE4D3", paper: "#141311", paper2: "#1F1D1A", graphite: "#A9A193", rule: "#3A3630",
+  vermilion: "#E0583E", up: "#5FA37F",
+  noData: "#2E2B27", ocean: "#1C2629", stroke: "rgba(236,228,211,0.35)", side: "#3A3630",
+  seq: ["#2B2F2A", "#2F4A45", "#3B6560", "#4F837A", "#6FA393", "#9DC3AE", "#D6E6CF"],
+  div: ["#E0583E", "#B4553F", "#7A4434", "#38342E", "#3C6461", "#5B938C", "#9FD0C2"],
+  series: ["#ECE4D3", "#E0583E", "#5BA3B3", "#D9A441", "#A88BC0", "#93B062", "#A9A193", "#D08A5F"],
+  flow: { oil: "#D9A441", lng: "#6CB2D6", exports: "#E0583E", imports: "#5FA37F", cable: "#5BA3B3", lane: "236,228,211" },
+};
+
+// Live bindings: importers always read the active palette.
+export let INK = DAY.ink;
+export let PAPER = DAY.paper;
+export let PAPER_2 = DAY.paper2;
+export let GRAPHITE = DAY.graphite;
+export let RULE = DAY.rule;
+export let VERMILION = DAY.vermilion;
+export let UP = DAY.up;
+export let NO_DATA = DAY.noData;
+export let OCEAN = DAY.ocean;
+export let STROKE = DAY.stroke;
+export let SIDE = DAY.side;
+export let SEQ = DAY.seq;
+export let DIV = DAY.div;
+export let SERIES = DAY.series;
+/** Mutated in place, so it can be re-exported (flows.ts). */
+export const FLOW = { ...DAY.flow };
+export let THEME: Theme = "day";
+
+export function applyPalette(theme: Theme) {
+  const p = theme === "night" ? NIGHT : DAY;
+  THEME = theme;
+  INK = p.ink; PAPER = p.paper; PAPER_2 = p.paper2; GRAPHITE = p.graphite; RULE = p.rule;
+  VERMILION = p.vermilion; UP = p.up; NO_DATA = p.noData; OCEAN = p.ocean; STROKE = p.stroke; SIDE = p.side;
+  SEQ = p.seq; DIV = p.div; SERIES = p.series;
+  Object.assign(FLOW, p.flow);
+  document.documentElement.dataset.theme = theme;
+}
+
+/** "#rrggbb" + alpha → rgba(). */
+export function alpha(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
 
 export interface Scale {
   color: (v: number | undefined) => string;

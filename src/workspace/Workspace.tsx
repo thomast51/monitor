@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { useStore } from "../state/store";
+import { PanelBoundary } from "../components/PanelBoundary";
 import {
   DockviewReact,
   type DockviewTheme,
@@ -12,7 +14,7 @@ import { applyLayout, attachDock, popOut } from "./dock";
 const atlasTheme: DockviewTheme = {
   name: "atlas",
   className: "dockview-theme-atlas",
-  colorScheme: "light",
+  colorScheme: "light" as "light" | "dark",
   gap: 0,
 };
 
@@ -28,12 +30,24 @@ function HeaderActions({ activePanel }: IDockviewHeaderActionsProps) {
   );
 }
 
+function Themed({ C }: { C: React.FunctionComponent }) {
+  const theme = useStore((s) => s.theme);
+  return <C key={theme} />;
+}
+
 export function Workspace() {
+  const theme = useStore((s) => s.theme);
   const components = useMemo(() => {
     const out: Record<string, React.FunctionComponent<IDockviewPanelProps>> = {};
     for (const [kind, def] of Object.entries(PANELS) as [PanelKind, (typeof PANELS)[PanelKind]][]) {
       const C = def.component;
-      out[kind] = () => <C />;
+      // Keyed by theme: panels re-mount (and re-read the palette) on a
+      // theme switch, while the dock layout itself stays put.
+      out[kind] = () => (
+        <PanelBoundary name={kind}>
+          <Themed C={C} />
+        </PanelBoundary>
+      );
     }
     return out;
   }, []);
@@ -41,7 +55,7 @@ export function Workspace() {
   return (
     <DockviewReact
       className="workspace"
-      theme={atlasTheme}
+      theme={{ ...atlasTheme, colorScheme: theme === "night" ? "dark" : "light" }}
       components={components}
       rightHeaderActionsComponent={HeaderActions}
       onReady={(e) => {

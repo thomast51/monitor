@@ -17,14 +17,14 @@ import { COMMODITY_ALIASES, TICKER_RE } from "../lib/markets";
 import { useStore } from "../state/store";
 import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
   GLOBE: "globe", MAP: "globe", COUNTRY: "country", COMPARE: "compare",
   NEWS: "news", WIRE: "news", RANKING: "ranking", RANK: "ranking", TABLE: "ranking",
   WATCHLIST: "watchlist", WATCH: "watchlist", CHART: "chart", PRICE: "chart", QUOTE: "quote",
-  FLOWS: "flows",
+  FLOWS: "flows", WORKBENCH: "workbench", WB: "workbench", BUILDER: "workbench",
 };
 
 /** Words after FLOWS that name a layer. */
@@ -130,6 +130,8 @@ export function describe(p: Parsed): string | null {
     : p.countries.slice(0, 4).map((c) => countryName(c)).join(", ") + (p.countries.length > 4 ? ` +${p.countries.length - 4}` : "");
   const yrs = p.range ? ` · ${p.range[0] ?? ""}–${p.range[1] ?? "now"}` : "";
 
+  if (k.has("NIGHT")) return "Night edition (dark theme)";
+  if (k.has("DAY")) return "Day edition (paper theme)";
   if (k.has("FLOWS")) return p.layer ? `Show ${p.layer === "oil" ? "crude oil" : p.layer === "lng" ? "LNG" : p.layer} flows on the globe` : "Open the Flows panel";
   if (k.has("TRADE")) return p.countries[0] ? `Trade partners of ${countryName(p.countries[0])}` : "Show trade partners of the focused country";
   if (k.has("CHOKE")) return p.chokepoint ? `Go to ${CHOKEPOINTS.find((c) => c.id === p.chokepoint)?.name}` : "Show the oil chokepoints";

@@ -8,8 +8,9 @@ import { WatchlistPanel } from "../panels/WatchlistPanel";
 import { ChartPanel } from "../panels/ChartPanel";
 import { QuotePanel } from "../panels/QuotePanel";
 import { FlowsPanel } from "../panels/FlowsPanel";
+import { WorkbenchPanel } from "../panels/WorkbenchPanel";
 
-export type PanelKind = "globe" | "country" | "compare" | "news" | "ranking" | "watchlist" | "chart" | "quote" | "flows";
+export type PanelKind = "globe" | "country" | "compare" | "news" | "ranking" | "watchlist" | "chart" | "quote" | "flows" | "workbench";
 
 export const PANELS: Record<PanelKind, { title: string; component: FunctionComponent }> = {
   globe: { title: "Globe", component: GlobePanel },
@@ -21,6 +22,7 @@ export const PANELS: Record<PanelKind, { title: string; component: FunctionCompo
   chart: { title: "Chart", component: ChartPanel },
   quote: { title: "Quote", component: QuotePanel },
   flows: { title: "Flows", component: FlowsPanel },
+  workbench: { title: "Workbench", component: WorkbenchPanel },
 };
 
 export const isPanelKind = (s: string | null): s is PanelKind => !!s && s in PANELS;
