@@ -14,6 +14,15 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 
 Every push to `main` builds Windows and macOS installers (`.github/workflows/build.yml`) and puts them in the **latest** pre-release on the repository's Releases page, replacing the previous build: the `.exe` (or `.msi`) for Windows, the universal `.dmg` for macOS. Pushing a tag such as `v0.2.0` also makes a permanent release. The apps are not code-signed: Windows SmartScreen asks to confirm ("More info" → "Run anyway"); on macOS, if the app "is damaged", run `xattr -cr /Applications/Monitor.app` once.
 
+### Automatic updates
+
+Installed copies check the **latest** release about 8 seconds after launch (and from Help → About → Check for updates) and offer "Install and restart" when a newer build exists. Each build on `main` is numbered `<major>.<minor>.<run>` (for example 0.1.12) from the version in `src-tauri/tauri.conf.json`; a `v1.2.3` tag builds 1.2.3. Updates are signed, and two things are needed once:
+
+1. **Signing key in GitHub**: the private key is `%USERPROFILE%\.tauri\monitor-updater.key` (never commit it; back it up, since a lost key means installed copies can no longer update). In the repository: Settings → Secrets and variables → Actions → New repository secret, name `TAURI_SIGNING_PRIVATE_KEY`, value = the whole content of that file. It has no password, so `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is not needed. Without the secret, builds still work but carry no update files.
+2. **A public repository**: the app downloads `latest.json` and the update from the release without signing in, which GitHub only allows for public repositories.
+
+The first build made after both steps is the one to install by hand; from then on it updates itself.
+
 ## Use
 
 - **?** (or Help in the top bar, or `HELP`, `ABOUT`, `SOURCES`): shortcuts, mouse gestures, the data sources with their licences, and the version.

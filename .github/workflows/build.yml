@@ -3,6 +3,11 @@
 #   Windows: .exe (NSIS installer) and .msi
 #   macOS:   .dmg (universal: Apple Silicon and Intel)
 # Pushing a tag such as v0.2.0 also makes a normal, permanent release.
+#
+# Versions: each main build is <major>.<minor>.<run number> (from the version
+# in tauri.conf.json), a tag v1.2.3 builds 1.2.3. With the secret
+# TAURI_SIGNING_PRIVATE_KEY set, builds also carry signed update files and a
+# latest.json, which installed apps check to offer the update.
 name: Build
 
 on:
@@ -77,9 +82,31 @@ jobs:
 
       - run: npm ci
 
+      - name: Version and updater settings
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF#refs/tags/v}"
+          else
+            V="$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0, 2).join('.')").$GITHUB_RUN_NUMBER"
+          fi
+          node -e "
+            const fs = require('fs'), f = 'src-tauri/tauri.conf.json', c = JSON.parse(fs.readFileSync(f, 'utf8'));
+            c.version = process.argv[1];
+            if (process.argv[2] === 'true') c.bundle.createUpdaterArtifacts = true;
+            fs.writeFileSync(f, JSON.stringify(c, null, 2));
+          " "$V" "$HAS_KEY"
+          echo "Building version $V (signed updates: $HAS_KEY)"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.release.outputs.id }}
           args: ${{ matrix.args }}
+          # The update installs the same kind of installer as the .exe download.
+          updaterJsonPreferNsis: true

@@ -36,5 +36,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNDQUQzMTc1M0IzNkNEQzYKUldUR3pUWTdkVEd0UE53bS9zQ3h3ZTJ1NU1WSnRncmNhbmlUNWNkaG1XR0c2MTNNUU9sMzc1cGQK",
+      "endpoints": [
+        "https://github.com/thomast51/monitor/releases/download/latest/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

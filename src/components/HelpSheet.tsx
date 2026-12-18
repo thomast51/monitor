@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { checkForUpdate, installUpdate, useUpdate } from "../lib/updates";
 
 export const HELP_OPEN = "monitor:help";
 export type HelpTab = "keys" | "gestures" | "sources" | "about";
@@ -70,6 +71,29 @@ const SOURCES: Source[] = [
 ];
 
 const TABS: [HelpTab, string][] = [["keys", "Shortcuts"], ["gestures", "Mouse"], ["sources", "Data sources"], ["about", "About"]];
+
+function UpdateRow() {
+  const { state } = useUpdate();
+  const text =
+    state.kind === "checking" ? "Checking…"
+    : state.kind === "none" ? "This is the latest version."
+    : state.kind === "available" ? `Version ${state.version} is available.`
+    : state.kind === "installing" ? `Downloading${state.percent != null ? ` · ${state.percent}%` : "…"}`
+    : state.kind === "error" ? `Could not check: ${state.message}`
+    : "";
+  return (
+    <p className="help-update">
+      {state.kind === "available" ? (
+        <button onClick={() => void installUpdate()}>Install and restart</button>
+      ) : (
+        <button onClick={() => void checkForUpdate()} disabled={state.kind === "checking" || state.kind === "installing"}>
+          Check for updates
+        </button>
+      )}{" "}
+      <span className={state.kind === "error" ? "err" : "muted"}>{text}</span>
+    </p>
+  );
+}
 
 export function HelpSheet() {
   const [tab, setTab] = useState<HelpTab | null>(null);
@@ -159,6 +183,7 @@ export function HelpSheet() {
                 ["Made with", "Tauri, React, globe.gl, ECharts, KLineChart, dockview"],
                 ["Remembers", "Your views, the last arrangement, theme, metric, selection, instrument and watchlist, on this computer only"],
               ])}
+              <UpdateRow />
             </div>
           )}
         </div>

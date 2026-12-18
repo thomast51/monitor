@@ -43,6 +43,8 @@ fn log_frontend(window: tauri::Window, level: String, message: String) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let http = reqwest::Client::builder()
                 // Generic client name, as Wikimedia's API policy asks for one.
