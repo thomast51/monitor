@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useCsv } from "../lib/csvExport";
 import { useStore } from "../state/store";
 import { useSize } from "../lib/hooks";
 import { useGlobeData } from "../globe/modes";
@@ -68,6 +69,15 @@ export function GlobePanel() {
     const scale = makeScale([...values.values()].map((v) => v[1]), scaleKind(metric));
     return { ranks, scale };
   }, [values, metric]);
+
+  // What colours the globe, country by country.
+  useCsv("globe", () => ({
+    name: `globe-${metric?.label ?? "values"}`,
+    columns: ["country", "iso3", "year", metric?.label ?? "value", "rank"],
+    rows: [...values.entries()]
+      .sort((a, b) => b[1][1] - a[1][1])
+      .map(([iso, [y, v]]) => [countryName(iso), iso, y, v, ranks.get(iso)]),
+  }));
 
   // Borrow the shared globe while this panel is mounted.
   useEffect(() => (mountRef.current ? attach(mountRef.current) : undefined), []);

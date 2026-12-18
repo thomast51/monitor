@@ -1,5 +1,6 @@
 // Regions: how a metric splits across the focused country's regions. The
 // globe shows the same regions while this panel is open.
+import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useStore } from "../state/store";
@@ -20,6 +21,15 @@ export function RegionsPanel() {
   const v = useRegionView(focus);
   const metric = regionMetric(rv.metric);
   const [picked, setPicked] = useState<string | null>(null);
+  useCsv("regions", () =>
+    focus
+      ? {
+          name: `regions-${focus}-${metric?.label ?? rv.metric}-${v.level ?? ""}-${v.year ?? ""}`,
+          columns: ["region", "code", "level", "year", `${metric?.label ?? rv.metric} (${metric?.unit ?? ""})`],
+          rows: v.regions.map((r) => [r.row.name, r.row.code, r.row.level, v.year, r.value]),
+        }
+      : null,
+  );
   const listRef = useRef<HTMLDivElement>(null);
 
   // The globe shows regions while this panel is visible (a tab hidden

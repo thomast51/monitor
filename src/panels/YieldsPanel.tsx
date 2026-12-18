@@ -1,5 +1,6 @@
 // US Treasury yield curve: today against a month and a year ago, the key
 // rates, and the two classic recession-signal spreads.
+import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { worldApi, type Yields } from "../lib/worldMarkets";
@@ -33,6 +34,9 @@ export function YieldsPanel() {
     };
   }, []);
 
+  useCsv("yields", () =>
+    data ? { name: "us-treasury-yields", columns: ["date", ...data.maturities], rows: data.rows.map((r) => [r.date, ...r.values]) } : null,
+  );
   const view = useMemo(() => {
     if (!data?.rows.length) return null;
     const idx = (m: string) => data.maturities.indexOf(m);

@@ -12,6 +12,7 @@ use crate::AppState;
 use chrono::Datelike;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 const WEEK: Duration = Duration::from_secs(7 * 24 * 3600);
@@ -194,13 +195,52 @@ pub async fn trade_flows(
     cmd: String,
     flow: String,
 ) -> Result<TradeData, String> {
+    // The background prefetch steps aside while the user waits for trade.
+    state.comtrade_user.fetch_add(1, Ordering::SeqCst);
+    let r = trade_flows_in(&state, reporters, cmd, flow).await;
+    state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
+    r
+}
+
+fn trade_key(cmd: &str, flow: &str, sorted: &[u32]) -> String {
+    format!("trade-{cmd}-{flow}-{}", sorted.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("-"))
+}
+
+/// The largest economies (Comtrade codes), fetched in the background after
+/// launch so that their trade shows at once when clicked.
+const PREFETCH: [u32; 30] = [
+    842, 156, 276, 392, 699, 826, 251, 380, 124, 76, 643, 410, 36, 484, 724,
+    360, 528, 682, 792, 757, 616, 56, 752, 32, 579, 784, 764, 702, 704, 710,
+];
+
+/// Fills the trade cache for PREFETCH, one Comtrade call at a time, pausing
+/// whenever the user is waiting for trade. Already cached entries cost nothing.
+pub async fn prefetch_trade(state: &AppState) {
+    tokio::time::sleep(Duration::from_secs(15)).await;
+    let mut fetched = 0;
+    for code in PREFETCH {
+        for flow in ["X", "M"] {
+            if state.cache.get::<TradeData>(&trade_key("TOTAL", flow, &[code]), WEEK, true).await.is_some() {
+                continue;
+            }
+            while state.comtrade_user.load(Ordering::SeqCst) > 0 {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            if trade_flows_in(state, vec![code], "TOTAL".into(), flow.into()).await.is_ok() {
+                fetched += 1;
+            }
+            // Leave room for the user's own requests.
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    }
+    eprintln!("[comtrade] prefetch done: {fetched} downloaded");
+}
+
+async fn trade_flows_in(state: &AppState, reporters: Vec<u32>, cmd: String, flow: String) -> Result<TradeData, String> {
     let mut sorted = reporters.clone();
     sorted.sort_unstable();
     sorted.dedup();
-    let key = format!(
-        "trade-{cmd}-{flow}-{}",
-        sorted.iter().map(|r| r.to_string()).collect::<Vec<_>>().join("-")
-    );
+    let key = trade_key(&cmd, &flow, &sorted);
     if let Some(hit) = state.cache.get::<TradeData>(&key, WEEK, true).await {
         return Ok(hit);
     }
@@ -222,7 +262,7 @@ pub async fn trade_flows(
             let query = format!(
                 "reporterCode={list}&period={year}&cmdCode={cmd}&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0"
             );
-            match comtrade(&state, &query).await {
+            match comtrade(state, &query).await {
                 Ok(raw) => {
                     if raw.len() >= COMTRADE_MAX_ROWS {
                         eprintln!("[comtrade] {query}: hit the {COMTRADE_MAX_ROWS}-row cap, smallest partners dropped");

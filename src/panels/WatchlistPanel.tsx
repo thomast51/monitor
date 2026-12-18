@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useCsv } from "../lib/csvExport";
 import { useStore } from "../state/store";
 import { changeOf, markets, type SearchHit, type WatchQuote } from "../lib/api";
 import { fmtPct, fmtPrice } from "../lib/markets";
@@ -77,6 +78,15 @@ export function WatchlistPanel() {
   const [updated, setUpdated] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const symbols = watchlist.map((w) => w.symbol).join(",");
+  useCsv("watchlist", () => ({
+    name: "watchlist",
+    columns: ["symbol", "name", "group", "price", "previous_close", "change_pct", "currency", "day_low", "day_high", "volume", "low_52w", "high_52w"],
+    rows: watchlist.map((w) => {
+      const m = quotes[w.symbol]?.meta;
+      const chg = m?.price != null && m.previous_close ? ((m.price - m.previous_close) / m.previous_close) * 100 : null;
+      return [w.symbol, m?.name ?? w.label, w.group, m?.price, m?.previous_close, chg, m?.currency, m?.day_low, m?.day_high, m?.volume, m?.low_52w, m?.high_52w];
+    }),
+  }));
 
   const load = useCallback(async () => {
     try {

@@ -1,4 +1,5 @@
 // Flows: the tables behind the globe's flow layers.
+import { useCsv } from "../lib/csvExport";
 import { useState } from "react";
 import { useStore, type FlowsTab } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
@@ -60,6 +61,15 @@ function CommodityTable({ kind }: { kind: "oil" | "lng" }) {
   const selection = useStore((s) => s.selection);
   const { setSelection, flyTo } = useStore.getState();
   const [byExporter, setByExporter] = useState(false);
+  useCsv("flows", () =>
+    data
+      ? {
+          name: `${c.label}-imports`,
+          columns: ["exporter", "exporter_iso3", "importer", "importer_iso3", "year", "value_usd", "net_weight_kg"],
+          rows: data.flows.map((f) => [countryName(f.from), f.from, countryName(f.to), f.to, f.year, f.value, f.weight]),
+        }
+      : null,
+  );
 
   if (loading) return <Loader label={`Asking UN Comtrade for ${c.label.toLowerCase()} imports of ${c.importers.length} countries…`} />;
   if (error) return <p className="err pad">{error}</p>;
@@ -136,6 +146,18 @@ function CommodityTable({ kind }: { kind: "oil" | "lng" }) {
 function TradeView() {
   const focus = useStore((s) => s.focus);
   const { data, error, loading } = useTrade(focus);
+  useCsv("flows", () =>
+    data && focus
+      ? {
+          name: `trade-${countryName(focus)}`,
+          columns: ["direction", "partner", "iso3", "year", "value_usd", "share"],
+          rows: [
+            ...data.exports.partners.map((x) => ["export", countryName(x.iso3), x.iso3, data.exports.year, x.value, x.share]),
+            ...data.imports.partners.map((x) => ["import", countryName(x.iso3), x.iso3, data.imports.year, x.value, x.share]),
+          ],
+        }
+      : null,
+  );
   if (!focus) return <p className="pad muted">Select a country on the globe to see its main trade partners.</p>;
   if (loading) return <Loader label={`Asking UN Comtrade for ${countryName(focus)}'s trade…`} />;
   if (error) return <p className="err pad">{error}</p>;

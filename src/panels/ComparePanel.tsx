@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useCsv } from "../lib/csvExport";
 import type { EChartsOption } from "echarts";
 import { useStore } from "../state/store";
 import { useIndicator } from "../lib/hooks";
@@ -41,6 +42,17 @@ export function ComparePanel() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, selection, from, to, metric]);
+
+  // One row per year, one column per country.
+  useCsv("compare", () => {
+    const years = [...new Set(rows.flatMap((r) => r.series.map(([y]) => y)))].sort((a, b) => a - b);
+    const at = rows.map((r) => new Map(r.series));
+    return {
+      name: `compare-${metric?.label ?? metricCode}`,
+      columns: ["year", ...rows.map((r) => countryName(r.iso))],
+      rows: years.map((y) => [y, ...at.map((m) => m.get(y))]),
+    };
+  });
 
   const option: EChartsOption | null = useMemo(() => {
     if (!rows.length) return null;

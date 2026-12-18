@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useCsv } from "../lib/csvExport";
 import { dispose, init, type Chart, type DeepPartial, type KLineData, type Styles } from "klinecharts";
 import { useStore } from "../state/store";
 import { changeOf, markets, type QuoteMeta } from "../lib/api";
@@ -244,6 +245,15 @@ export function ChartPanel() {
   // Shift+drag over the candles zooms to that stretch of time (plain drag
   // keeps panning, as before).
   const [box, setBox] = useState<{ x0: number; x1: number } | null>(null);
+  useCsv("chart", () => {
+    const list = chartRef.current?.getDataList() ?? [];
+    const when = (t: number) => new Date(t).toISOString().replace("T", " ").slice(0, 16);
+    return {
+      name: `${symbol}-${rangeKey}`,
+      columns: ["time_utc", "open", "high", "low", "close", "volume"],
+      rows: list.map((d) => [when(d.timestamp), d.open, d.high, d.low, d.close, d.volume]),
+    };
+  });
   const [zoomBase, setZoomBase] = useState<number | null>(null);
   useEffect(() => {
     const host = el.current;

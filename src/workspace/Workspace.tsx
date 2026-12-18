@@ -10,6 +10,7 @@ import {
 import { isTauri } from "@tauri-apps/api/core";
 import { PANELS, isPanelKind, type PanelKind } from "./panels";
 import { applyLayout, attachDock, popOut } from "./dock";
+import { exportCsv, useHasCsv } from "../lib/csvExport";
 
 const atlasTheme: DockviewTheme = {
   name: "atlas",
@@ -20,9 +21,15 @@ const atlasTheme: DockviewTheme = {
 
 function HeaderActions({ activePanel }: IDockviewHeaderActionsProps) {
   const id = activePanel?.id ?? null;
+  const csv = useHasCsv(isPanelKind(id) ? id : null);
   if (!isTauri() || !isPanelKind(id)) return null;
   return (
     <div className="dv-actions">
+      {csv && (
+        <button className="dv-csv" title="Export this panel's data as CSV (Downloads\\Monitor)" onClick={() => void exportCsv(id)}>
+          CSV
+        </button>
+      )}
       <button title="Pop out into its own window" onClick={() => void popOut(id)}>
         ⇱
       </button>

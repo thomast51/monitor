@@ -1,5 +1,6 @@
 // Economic calendar: Fed decisions, US data releases (BEA, Census) and the
 // next earnings of the stocks in the watchlist.
+import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { markets } from "../lib/api";
@@ -77,6 +78,15 @@ export function CalendarPanel() {
       alive = false;
     };
   }, []);
+
+  useCsv("calendar", () => {
+    const all = [...(cal?.events ?? []), ...earnings.events].sort((a, b) => a.date.localeCompare(b.date));
+    return {
+      name: "calendar",
+      columns: ["date", "time", "kind", "title", "source", "detail"],
+      rows: all.map((e) => [e.date, e.time, e.kind, e.title, e.source, e.detail]),
+    };
+  });
 
   const today = todayIso();
   const days = useMemo(() => {

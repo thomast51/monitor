@@ -3,6 +3,7 @@ mod flows;
 mod macro_data;
 mod snapshot;
 mod detail;
+mod export;
 mod regions;
 mod markets;
 mod news;
@@ -24,6 +25,8 @@ pub struct AppState {
     pub yahoo_crumb: Mutex<Option<String>>,
     /// Spaces UN Comtrade requests (about one per second allowed).
     pub comtrade_gate: Mutex<Option<Instant>>,
+    /// Trade requests from the UI in progress (the prefetch waits for them).
+    pub comtrade_user: std::sync::atomic::AtomicUsize,
     /// One regional dataset download at a time (OECD, DOSE).
     pub regions_gate: Mutex<()>,
     /// One region-shape download at a time.
@@ -57,8 +60,14 @@ pub fn run() {
                 wb_gate: Mutex::new(None),
                 yahoo_crumb: Mutex::new(None),
                 comtrade_gate: Mutex::new(None),
+                comtrade_user: Default::default(),
                 regions_gate: Mutex::new(()),
                 shapes_gate: Mutex::new(()),
+            });
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = handle.state::<AppState>();
+                flows::prefetch_trade(&state).await;
             });
             Ok(())
         })
@@ -82,6 +91,7 @@ pub fn run() {
             flows::commodity_exporters,
             flows::country_products,
             snapshot::snapshot,
+            export::save_csv,
             detail::globe_detail,
             regions::regional_data,
             regions::region_shapes,

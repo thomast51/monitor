@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCsv } from "../lib/csvExport";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore, type NewsCategory } from "../state/store";
 import { api, type NewsFeed } from "../lib/api";
@@ -32,6 +33,16 @@ export function NewsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchedAt, setFetchedAt] = useState(0);
+
+  useCsv("news", () =>
+    feed
+      ? {
+          name: "news",
+          columns: ["published_utc", "source", "category", "title", "url"],
+          rows: feed.items.map((n) => [new Date(n.published).toISOString().slice(0, 16).replace("T", " "), n.source, n.category, n.title, n.url]),
+        }
+      : null,
+  );
 
   const load = useCallback(async () => {
     setLoading(true);

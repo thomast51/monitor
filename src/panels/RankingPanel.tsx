@@ -7,6 +7,7 @@ import { metricByCode } from "../lib/metrics";
 import { fmtValue } from "../lib/format";
 import { makeScale, scaleKind } from "../lib/color";
 import { Loader } from "../components/Loader";
+import { useCsv } from "../lib/csvExport";
 
 export function RankingPanel() {
   const metricCode = useStore((s) => s.metric);
@@ -27,6 +28,11 @@ export function RankingPanel() {
     return out.sort((a, b) => b.value - a.value);
   }, [data]);
 
+  useCsv("ranking", () => ({
+    name: `ranking-${metric?.label ?? metricCode}`,
+    columns: ["rank", "country", "iso3", "year", metric ? `${metric.label} (${metric.unit})` : metricCode],
+    rows: rows.map((r, i) => [i + 1, countryName(r.iso), r.iso, r.year, r.value]),
+  }));
   const scale = useMemo(() => makeScale(rows.map((r) => r.value), scaleKind(metric)), [rows, metric]);
   const max = Math.max(...rows.map((r) => Math.abs(r.value)), 1);
   const f = filter.trim().toLowerCase();

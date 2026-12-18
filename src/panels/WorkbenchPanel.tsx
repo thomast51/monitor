@@ -1,4 +1,5 @@
 // Workbench: build a chart from metrics × countries × chart type, and draw on it.
+import { useCsv } from "../lib/csvExport";
 import { useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useStore, type WorkbenchKind } from "../state/store";
@@ -67,6 +68,8 @@ export function WorkbenchPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [kind, A, B, a.data, b.data, pop.data, selection, from, to, log],
   );
+
+  useCsv("workbench", () => (built?.csv ? { name: `workbench-${kind}`, columns: [], rows: [], csv: built.csv } : null));
 
   const suggestions = query.trim() ? searchCountries(query, 6).filter((c) => !selection.includes(c)) : [];
   const add = (iso: string) => {

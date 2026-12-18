@@ -1,5 +1,6 @@
 // Sector heatmap: the 11 S&P 500 sectors (sized by their rough index weight)
 // and a grid of industries, coloured by performance over the chosen period.
+import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useStore } from "../state/store";
@@ -101,6 +102,17 @@ export function SectorsPanel() {
   }, []);
 
   const ch = (sym: string) => data?.get(sym)?.changes[period];
+  useCsv("sectors", () =>
+    data
+      ? {
+          name: "sectors",
+          columns: ["group", "symbol", "name", "price", ...PERIODS.map((p) => `change_${p}_pct`)],
+          rows: (
+            [["Sector", SECTORS], ["Industry", INDUSTRIES], ["Benchmark", BENCH]] as [string, { symbol: string; name: string }[]][]
+          ).flatMap(([g, list]) => list.map((s) => [g, s.symbol, s.name, data.get(s.symbol)?.price, ...PERIODS.map((p) => data.get(s.symbol)?.changes[p])])),
+        }
+      : null,
+  );
   // One colour scale for the whole panel: the 90th percentile of moves.
   const maxAbs = useMemo(() => {
     const vals = ALL.map(ch).filter((v): v is number => v != null).map(Math.abs).sort((a, b) => a - b);

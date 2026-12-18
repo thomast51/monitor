@@ -1,5 +1,6 @@
 // Correlation matrix of the watchlist's daily returns, and a close-up of
 // any pair: both lines indexed to 100 and how often they moved together.
+import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useStore } from "../state/store";
@@ -118,6 +119,16 @@ export function CorrelationPanel() {
     return { r, syms: ordered, dates, missing: symbols.filter((s) => !closes.has(s)) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closes, win, order, done]);
+
+  useCsv("correlation", () =>
+    matrix
+      ? {
+          name: `correlation-${win}`,
+          columns: ["", ...matrix.syms],
+          rows: matrix.syms.map((a) => [a, ...matrix.syms.map((b) => matrix.r.get(`${a}|${b}`))]),
+        }
+      : null,
+  );
 
   const heat = useMemo((): EChartsOption | null => {
     if (!matrix) return null;

@@ -5,9 +5,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 
 export const SNAP = "monitor:snapshot";
+/** Shows the "saved" toast for any file (detail: { path, where } or { error }). */
+export const SAVED = "monitor:saved";
 
 export function SnapshotHandler() {
-  const [toast, setToast] = useState<{ path?: string; error?: string } | null>(null);
+  const [toast, setToast] = useState<{ path?: string; error?: string; where?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -35,9 +37,16 @@ export function SnapshotHandler() {
         take();
       }
     };
+    const onSaved = (e: Event) => {
+      setToast((e as CustomEvent).detail);
+      clearTimeout(timer);
+      timer = window.setTimeout(() => setToast(null), 6000);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener(SNAP, take);
+    window.addEventListener(SAVED, onSaved);
     return () => {
+      window.removeEventListener(SAVED, onSaved);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener(SNAP, take);
       clearTimeout(timer);
@@ -49,11 +58,11 @@ export function SnapshotHandler() {
   return (
     <div className="snap-toast" role="status">
       {toast.error ? (
-        <span className="err">Snapshot failed: {toast.error}</span>
+        <span className="err">{toast.where ? "Export" : "Snapshot"} failed: {toast.error}</span>
       ) : (
         <>
           <span>
-            Saved <b>{name}</b> in Pictures\Monitor
+            Saved <b>{name}</b> in {toast.where ?? "Pictures\\Monitor"}
           </span>
           <button className="link" onClick={() => toast.path && revealItemInDir(toast.path)}>
             Show in folder
