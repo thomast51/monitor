@@ -294,7 +294,8 @@ label.check input { accent-color: var(--ink); margin: 0; }
 .legend-note { font: italic 11px var(--serif); color: var(--muted); margin-top: 2px; }
 
 /* globe.gl tooltip container + our content */
-.float-tooltip-kap { background: none !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.float-tooltip-kap { background: none !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; z-index: 2147483000 !important; }
+/* Map labels carry large inline z-indexes (CSS2D): keep them under the tooltip. */
 .globe-tip {
   background: var(--paper);
   border: 1px solid var(--ink);
