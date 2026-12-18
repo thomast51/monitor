@@ -16,6 +16,7 @@ Every push to `main` builds Windows and macOS installers (`.github/workflows/bui
 
 ## Use
 
+- **?** (or Help in the top bar, or `HELP`, `ABOUT`, `SOURCES`): shortcuts, mouse gestures, the data sources with their licences, and the version.
 - **Ctrl+K** (or `/`): command bar. Examples:
   - `GDP FRA DEU ITA 2000-`
   - `MAP BIRTH`
@@ -39,7 +40,8 @@ Every push to `main` builds Windows and macOS installers (`.github/workflows/bui
 - **Arrange panels**: drag a tab by its title onto another panel: onto its tab bar to join it as a tab, onto one of its edges (a shaded half shows where) to split it, or onto the window edge for a full-height or full-width column. Drag the lines between panels to resize. A closed panel reopened with `OPEN <panel>` comes back where it was, as its own column or row if it had one.
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
-- **Your own views**: click **+** after the presets, name the view and press Enter. It starts from the panels on screen, and every change you make while on it (panels opened, moved, closed, resized) is saved into it. Its button (or `LAYOUT <name>`) brings it back. The presets never change. × deletes a view. Views are kept on this computer (the only thing the app remembers between launches).
+- **Your own views**: click **+** after the presets, name the view and press Enter. It starts from the panels on screen, and every change you make while on it (panels opened, moved, closed, resized) is saved into it. Its button (or `LAYOUT <name>`) brings it back. The presets never change. × deletes a view. Views are kept on this computer.
+- **Last session**: the theme, the mapped metric, the selection, the chart instrument and range, and the watchlist come back at the next launch.
 - **Workbench** (Analysis layout): pick metric A (and B), countries and a chart type: Line (B on a right axis), Indexed (first year = 100), Stacked, Bar (latest value) or Scatter (A across, B up, one dot per country). "Copy data" puts the chart's numbers on the clipboard as CSV.
 - **Pen**: press `D` (or the Pen button in the top bar) to draw anywhere in the window, over any panel. Colours 1–6 or the rainbow swatch for any colour, three widths, `Ctrl+Z` undo, `D` or `Esc` to stop (the drawing stays), `Shift+D` erases everything. Each window, pop-outs included, has its own drawings; nothing is saved. Stock charts keep their own drawing tools in the Chart panel's left rail.
 - **Live globe modes**: the globe's selector has a Live group above the statistics.
@@ -59,7 +61,7 @@ Every push to `main` builds Windows and macOS installers (`.github/workflows/bui
 - **Night edition**: the Night/Day button in the top bar, or `NIGHT` / `DAY`.
 - **Flows**: the globe's Layers button toggles shipping lanes, chokepoints, crude oil, LNG, trade (of the focused country) and undersea cables. Trade shows the selected country's top partners: exports as high orange-red arcs, imports as low blue arcs, with arrowheads travelling along each arc toward its destination; lines thin out as you zoom in, and hovering one fades the others; clearing the selection removes them. The Flows panel holds the tables behind them; clicking a row selects the countries, so the News panel follows. Hover an arc for its value.
 - **Markets**
-  - Watchlist: click a row to load it in the chart and quote panels, double-click to focus the chart. Add tickers with the search box at the top. It resets on every launch.
+  - Watchlist: click a row to load it in the chart and quote panels, double-click to focus the chart. Add tickers with the search box at the top. It is remembered between launches.
   - Chart: range buttons, candles or line, indicators (MA, EMA, BOLL on the price; VOL, MACD, RSI below). Drawing tools are in the left rail; ⊙ snaps points to prices and ⌫ clears this symbol's drawings. Drawings are kept per ticker while the app runs.
 
 ## Data

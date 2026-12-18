@@ -8,6 +8,7 @@ import { useStore } from "./state/store";
 import { PanelBoundary } from "./components/PanelBoundary";
 import { InkOverlay } from "./components/InkOverlay";
 import { SnapshotHandler } from "./components/Snapshot";
+import { HelpSheet } from "./components/HelpSheet";
 import { applyPalette } from "./lib/color";
 import { applyGlobeTheme } from "./globe/engine";
 
@@ -34,6 +35,7 @@ export function MainApp() {
       <CommandBar />
       <InkOverlay />
       <SnapshotHandler />
+      <HelpSheet />
     </div>
   );
 }

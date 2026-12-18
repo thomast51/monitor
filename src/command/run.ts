@@ -3,12 +3,16 @@ import { applyLayout, openPanel, popOut, popOutActive } from "../workspace/dock"
 import { applyView, markCurrent } from "../workspace/views";
 import type { Parsed } from "./parse";
 import { CHOKEPOINTS } from "../lib/flows";
+import { openHelp } from "../components/HelpSheet";
 
 export function run(p: Parsed) {
   const s = useStore.getState();
   const k = new Set(p.keywords);
   const cs = p.countries;
 
+  if (k.has("HELP")) return openHelp("keys");
+  if (k.has("ABOUT")) return openHelp("about");
+  if (k.has("SOURCES")) return openHelp("sources");
   if (k.has("NIGHT")) return s.setTheme("night");
   if (k.has("DAY")) return s.setTheme("day");
   if (k.has("FLOWS")) {

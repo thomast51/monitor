@@ -20,7 +20,7 @@ import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
 import { PERIODS, type Period } from "../lib/worldMarkets";
 import type { GlobeMode } from "../state/store";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS", "HELP", "ABOUT", "SOURCES"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
@@ -156,6 +156,9 @@ export function describe(p: Parsed): string | null {
     : p.countries.slice(0, 4).map((c) => countryName(c)).join(", ") + (p.countries.length > 4 ? ` +${p.countries.length - 4}` : "");
   const yrs = p.range ? ` · ${p.range[0] ?? ""}–${p.range[1] ?? "now"}` : "";
 
+  if (k.has("HELP")) return "Shortcuts and gestures";
+  if (k.has("ABOUT")) return "About Monitor";
+  if (k.has("SOURCES")) return "Data sources and licences";
   if (k.has("NIGHT")) return "Night edition (dark theme)";
   if (k.has("DAY")) return "Day edition (paper theme)";
   if (k.has("FLOWS")) return p.layer ? `Show ${p.layer === "oil" ? "crude oil" : p.layer === "lng" ? "LNG" : p.layer} flows on the globe` : "Open the Flows panel";

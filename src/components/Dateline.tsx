@@ -4,6 +4,7 @@ import { useTick } from "../lib/hooks";
 import { useStore } from "../state/store";
 import { PEN_STATE, PEN_TOGGLE } from "./InkOverlay";
 import { SNAP } from "./Snapshot";
+import { openHelp } from "./HelpSheet";
 import { countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
 import { applyLayout, LAYOUTS } from "../workspace/dock";
@@ -159,6 +160,9 @@ export function Dateline() {
         Snap
       </button>
       <ThemeToggle />
+      <button className="dl-theme" title="Shortcuts, gestures, data sources and About (?)" onClick={() => openHelp()}>
+        Help <kbd>?</kbd>
+      </button>
       <button className="dl-command" onClick={() => window.dispatchEvent(new Event("monitor:command"))}>
         Command <kbd>Ctrl K</kbd>
       </button>
