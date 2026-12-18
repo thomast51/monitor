@@ -9,7 +9,7 @@ import { PANELS, isPanelKind, type PanelKind } from "./panels";
 
 // Kept across dev hot reloads: a reloaded copy of this module must still
 // drive the dock the workspace attached (otherwise layout buttons go dead).
-const hot = import.meta.hot?.data as { dock?: DockviewApi | null; poppedOut?: Map<PanelKind, string> } | undefined;
+const hot = import.meta.hot?.data as { dock?: DockviewApi | null; poppedOut?: Map<PanelKind, string>; spots?: unknown } | undefined;
 let dock: DockviewApi | null = hot?.dock ?? null;
 const POPIN_EVT = "monitor://popin";
 /** Panels currently living in their own window. */
@@ -19,8 +19,48 @@ if (hot) hot.poppedOut = poppedOut;
 export const LAYOUTS = ["desk", "markets", "flows", "wire", "analysis"] as const;
 export type LayoutName = (typeof LAYOUTS)[number];
 
+/** Where each panel last sat, so a closed panel can come back to its spot. */
+type Spot = { rect: DOMRect; alone: boolean };
+const spots: Map<PanelKind, Spot> = (hot?.spots as Map<PanelKind, Spot> | undefined) ?? new Map();
+if (hot) hot.spots = spots;
+function recordSpots() {
+  if (!dock) return;
+  for (const p of dock.panels) {
+    if (!isPanelKind(p.id)) continue;
+    const r = p.group.element.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) spots.set(p.id, { rect: r, alone: p.group.panels.length === 1 });
+  }
+}
+
+/** Re-adds a closed panel as its own column or row where it used to be,
+ *  sized as before. Returns false when there is no such spot. */
+function restoreSpot(kind: PanelKind): boolean {
+  const spot = spots.get(kind);
+  if (!dock || !spot?.alone) return false;
+  const old = spot.rect;
+  // The group that grew into the freed space overlaps it the most.
+  let best: { g: (typeof dock.groups)[number]; area: number } | null = null;
+  for (const g of dock.groups) {
+    const r = g.element.getBoundingClientRect();
+    const w = Math.min(r.right, old.right) - Math.max(r.left, old.left);
+    const h = Math.min(r.bottom, old.bottom) - Math.max(r.top, old.top);
+    const area = w > 0 && h > 0 ? w * h : 0;
+    if (area > (best?.area ?? 0)) best = { g, area };
+  }
+  if (!best || best.area < old.width * old.height * 0.5) return false;
+  const r = best.g.element.getBoundingClientRect();
+  const tol = 8;
+  const direction =
+    old.left > r.left + tol ? "right" : old.right < r.right - tol ? "left" : old.top > r.top + tol ? "below" : old.bottom < r.bottom - tol ? "above" : null;
+  if (!direction) return false;
+  const panel = dock.addPanel({ id: kind, component: kind, title: PANELS[kind].title, position: { referenceGroup: best.g, direction } });
+  panel.group.api.setSize(direction === "left" || direction === "right" ? { width: Math.round(old.width) } : { height: Math.round(old.height) });
+  return true;
+}
+
 export function attachDock(api: DockviewApi) {
   dock = api;
+  api.onDidLayoutChange(recordSpots);
   if (hot) hot.dock = api;
   if (import.meta.env.DEV) Object.assign(window, { __dock: api, __applyLayout: applyLayout });
 }
@@ -37,6 +77,7 @@ export function openPanel(kind: PanelKind) {
     existing.api.setActive();
     return;
   }
+  if (restoreSpot(kind)) return;
   // Open as a tab next to a related panel when one is docked here.
   const ref = (NEIGHBOURS[kind] ?? []).map((k) => dock!.getPanel(k)).find(Boolean) ?? dock.activePanel;
   dock.addPanel({
@@ -173,6 +214,8 @@ export async function popOut(kind: PanelKind) {
     width: 1000,
     height: 720,
     backgroundColor: "#F2ECE1",
+    // Leaves drag and drop to the page, so dock tabs can be dragged.
+    dragDropEnabled: false,
   });
   await new Promise<void>((resolve, reject) => {
     void win.once("tauri://created", () => resolve());
