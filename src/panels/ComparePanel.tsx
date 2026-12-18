@@ -1,0 +1,158 @@
+import { useMemo } from "react";
+import type { EChartsOption } from "echarts";
+import { useStore } from "../state/store";
+import { useIndicator } from "../lib/hooks";
+import { latest } from "../lib/api";
+import { countryName } from "../lib/countries";
+import { METRICS, metricByCode } from "../lib/metrics";
+import { fmtAxis, fmtValue } from "../lib/format";
+import { SERIES } from "../lib/color";
+import { EChart } from "../charts/EChart";
+
+export function ComparePanel() {
+  const selection = useStore((s) => s.selection);
+  const metricCode = useStore((s) => s.metric);
+  const type = useStore((s) => s.compareType);
+  const range = useStore((s) => s.range);
+  const { setCompareType, setRange, setMetric, select } = useStore.getState();
+  const metric = metricByCode(metricCode);
+  const { data, loading, error } = useIndicator(metricCode);
+
+  const [from, to] = range;
+  const inRange = (y: number) => (from == null || y >= from) && (to == null || y <= to);
+
+  const rows = useMemo(() => {
+    if (!data) return [];
+    return selection.map((iso, i) => {
+      const s = (data.series[iso] ?? []).filter(([y]) => inRange(y));
+      const first = s[0];
+      const last = latest(s);
+      let change: string = "—";
+      if (first && last && first[0] !== last[0]) {
+        change =
+          metric?.unit === "pct" || metric?.diverging
+            ? `${last[1] - first[1] >= 0 ? "+" : ""}${(last[1] - first[1]).toFixed(1)} pp`
+            : first[1] !== 0
+              ? `${last[1] >= first[1] ? "+" : ""}${(((last[1] - first[1]) / Math.abs(first[1])) * 100).toFixed(0)}%`
+              : "—";
+      }
+      return { iso, color: SERIES[i % SERIES.length], series: s, first, last, change };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, selection, from, to, metric]);
+
+  const option: EChartsOption | null = useMemo(() => {
+    if (!rows.length) return null;
+    const unit = metric?.unit;
+    if (type === "bar") {
+      const sorted = rows.filter((r) => r.last).sort((a, b) => a.last![1] - b.last![1]);
+      return {
+        grid: { left: 4, right: 56, top: 8, bottom: 4, containLabel: true },
+        tooltip: { trigger: "item", valueFormatter: (v) => fmtValue(v as number, unit) },
+        xAxis: { type: "value", axisLabel: { formatter: (v: number) => fmtAxis(v, unit) } },
+        yAxis: { type: "category", data: sorted.map((r) => countryName(r.iso)), axisTick: { show: false } },
+        series: [
+          {
+            type: "bar",
+            barMaxWidth: 16,
+            data: sorted.map((r) => ({ value: r.last![1], itemStyle: { color: r.color } })),
+            label: { show: true, position: "right", fontFamily: "IBM Plex Mono", fontSize: 10, formatter: (p) => fmtValue(p.value as number, unit) },
+          },
+        ],
+      };
+    }
+    const years = [...new Set(rows.flatMap((r) => r.series.map((p) => p[0])))].sort((a, b) => a - b);
+    return {
+      grid: { left: 4, right: 12, top: 28, bottom: 4, containLabel: true },
+      legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 2, type: "scroll" },
+      tooltip: { trigger: "axis", valueFormatter: (v) => fmtValue(v as number, unit) },
+      xAxis: { type: "category", data: years, boundaryGap: false },
+      yAxis: { type: "value", scale: true, axisLabel: { formatter: (v: number) => fmtAxis(v, unit) } },
+      series: rows.map((r) => {
+        const m = new Map(r.series);
+        return {
+          name: countryName(r.iso),
+          type: "line" as const,
+          connectNulls: true,
+          data: years.map((y) => m.get(y) ?? null),
+          lineStyle: { color: r.color },
+          itemStyle: { color: r.color },
+        };
+      }),
+    };
+  }, [rows, type, metric]);
+
+  const yearInput = (v: number | null, set: (n: number | null) => void, ph: string) => (
+    <input
+      className="year"
+      placeholder={ph}
+      value={v ?? ""}
+      onChange={(e) => {
+        const n = parseInt(e.target.value, 10);
+        set(Number.isFinite(n) && n > 1900 ? n : null);
+      }}
+    />
+  );
+
+  return (
+    <div className="panel compare">
+      <div className="toolbar">
+        <select value={metricCode} onChange={(e) => setMetric(e.target.value)}>
+          {METRICS.map((m) => (
+            <option key={m.code} value={m.code}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <div className="seg">
+          <button className={type === "line" ? "on" : ""} onClick={() => setCompareType("line")}>Line</button>
+          <button className={type === "bar" ? "on" : ""} onClick={() => setCompareType("bar")}>Bar</button>
+        </div>
+        <span className="muted">Years</span>
+        {yearInput(from, (n) => setRange([n, to]), "1960")}
+        <span className="muted">–</span>
+        {yearInput(to, (n) => setRange([from, n]), "now")}
+        {loading && <span className="muted">loading…</span>}
+        {error && <span className="err">{error}</span>}
+      </div>
+
+      {!selection.length ? (
+        <div className="empty">
+          <p className="empty-title">Nothing to compare yet</p>
+          <p>
+            <kbd>Ctrl</kbd>+click countries on the globe, lasso them (hold <kbd>Alt</kbd> and drag), or type a group such as{" "}
+            <code>SEL G7</code> in the command bar.
+          </p>
+        </div>
+      ) : (
+        <>
+          {option && <EChart option={option} className="chart chart-fill" />}
+          <table className="grid-table">
+            <thead>
+              <tr>
+                <th />
+                <th>Country</th>
+                <th className="num">From</th>
+                <th className="num">Latest</th>
+                <th className="num">Year</th>
+                <th className="num">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.iso} onClick={(e) => select(r.iso, e.ctrlKey ? "toggle" : "add")}>
+                  <td><i className="swatch" style={{ background: r.color }} /></td>
+                  <td>{countryName(r.iso)}</td>
+                  <td className="num">{fmtValue(r.first?.[1], metric?.unit)}</td>
+                  <td className="num">{fmtValue(r.last?.[1], metric?.unit)}</td>
+                  <td className="num">{r.last?.[0] ?? "—"}</td>
+                  <td className="num">{r.change}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}

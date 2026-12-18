@@ -1,0 +1,137 @@
+// Imperative control of the dock layout, used by the command bar and pop-outs.
+import type { DockviewApi } from "dockview-react";
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { emit, listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { isTauri } from "@tauri-apps/api/core";
+import { PANELS, isPanelKind, type PanelKind } from "./panels";
+
+let dock: DockviewApi | null = null;
+const POPIN_EVT = "monitor://popin";
+/** Panels currently living in their own window. */
+const poppedOut = new Map<PanelKind, string>();
+
+export const LAYOUTS = ["desk", "wire", "analysis"] as const;
+export type LayoutName = (typeof LAYOUTS)[number];
+
+export function attachDock(api: DockviewApi) {
+  dock = api;
+}
+
+export function openPanel(kind: PanelKind) {
+  if (!dock) return;
+  const label = poppedOut.get(kind);
+  if (label) {
+    void WebviewWindow.getByLabel(label).then((w) => w?.setFocus());
+    return;
+  }
+  const existing = dock.getPanel(kind);
+  if (existing) {
+    existing.api.setActive();
+    return;
+  }
+  const ref = dock.activePanel;
+  dock.addPanel({
+    id: kind,
+    component: kind,
+    title: PANELS[kind].title,
+    position: ref ? { referencePanel: ref, direction: "within" } : undefined,
+  });
+}
+
+export function applyLayout(name: LayoutName) {
+  if (!dock) return;
+  const d = dock;
+  d.clear();
+  const ok = (k: PanelKind) => !poppedOut.has(k);
+  const add = (kind: PanelKind, ref?: PanelKind, direction?: "right" | "left" | "below" | "within") => {
+    if (!ok(kind)) return;
+    d.addPanel({
+      id: kind,
+      component: kind,
+      title: PANELS[kind].title,
+      position: ref && ok(ref) ? { referencePanel: ref, direction: direction ?? "within" } : undefined,
+    });
+  };
+  // Sizes are applied once every panel is placed, as fractions of the window.
+  const size = (kind: PanelKind, s: { w?: number; h?: number }) => {
+    const g = d.getPanel(kind)?.group;
+    if (!g) return;
+    g.api.setSize({
+      width: s.w ? Math.round(window.innerWidth * s.w) : undefined,
+      height: s.h ? Math.round(window.innerHeight * s.h) : undefined,
+    });
+  };
+
+  if (name === "desk") {
+    add("globe");
+    add("news", "globe", "right");
+    add("country", "news", "left");
+    add("compare", "globe", "below");
+    add("ranking", "compare", "within");
+    d.getPanel("compare")?.api.setActive();
+    // Each resize moves the neighbouring sash, so set the outer column first.
+    size("news", { w: 0.27 });
+    size("globe", { w: 0.49 });
+    size("compare", { h: 0.3 });
+  } else if (name === "wire") {
+    add("news");
+    add("globe", "news", "right");
+    add("country", "globe", "below");
+    size("news", { w: 0.38 });
+    size("country", { h: 0.42 });
+  } else {
+    add("compare");
+    add("ranking", "compare", "right");
+    add("globe", "compare", "below");
+    add("country", "globe", "right");
+    size("ranking", { w: 0.3 });
+    size("globe", { h: 0.45 });
+    size("country", { w: 0.35 });
+  }
+}
+
+/** Moves a panel into its own OS window (another monitor, for instance). */
+export async function popOut(kind: PanelKind) {
+  if (!dock || !isTauri()) return;
+  const panel = dock.getPanel(kind);
+  const label = `popout-${kind}-${Date.now()}`;
+  const win = new WebviewWindow(label, {
+    url: `/?popout=${kind}`,
+    title: `${PANELS[kind].title} — Monitor`,
+    width: 1000,
+    height: 720,
+    backgroundColor: "#F2ECE1",
+  });
+  await new Promise<void>((resolve, reject) => {
+    void win.once("tauri://created", () => resolve());
+    void win.once("tauri://error", (e) => reject(e.payload));
+  });
+  poppedOut.set(kind, label);
+  if (panel) dock.removePanel(panel);
+}
+
+export function popOutActive() {
+  const id = dock?.activePanel?.id ?? null;
+  if (isPanelKind(id)) void popOut(id);
+}
+
+/** Main window: re-dock a panel when its pop-out window is closed. */
+export async function listenForPopIn() {
+  if (!isTauri()) return;
+  await listen<{ kind: string }>(POPIN_EVT, (e) => {
+    const kind = e.payload.kind;
+    if (!isPanelKind(kind)) return;
+    poppedOut.delete(kind);
+    openPanel(kind);
+  });
+}
+
+/** Pop-out window: tell the main window when we close. */
+export async function announcePopInOnClose(kind: PanelKind) {
+  if (!isTauri()) return;
+  const w = getCurrentWindow();
+  await w.onCloseRequested(async () => {
+    await emit(POPIN_EVT, { kind });
+  });
+}

@@ -1,0 +1,52 @@
+mod cache;
+mod news;
+mod wiki;
+mod worldbank;
+
+use std::time::{Duration, Instant};
+use tauri::Manager;
+use tokio::sync::Mutex;
+
+/// Shared state for every Tauri command.
+pub struct AppState {
+    pub http: reqwest::Client,
+    pub cache: cache::Cache,
+    pub gdelt_last: Mutex<Option<Instant>>,
+    /// Serialises World Bank requests (its firewall blocks bursts).
+    pub wb_gate: Mutex<Option<Instant>>,
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let http = reqwest::Client::builder()
+                // Generic client name, as Wikimedia's API policy asks for one.
+                .user_agent("MonitorDesktop/0.1 (personal dashboard)")
+                .timeout(Duration::from_secs(60))
+                .gzip(true)
+                .build()?;
+            let cache_dir = app.path().app_cache_dir().ok().map(|d| d.join("data"));
+            app.manage(AppState {
+                http,
+                cache: cache::Cache::new(cache_dir),
+                gdelt_last: Mutex::new(None),
+                wb_gate: Mutex::new(None),
+            });
+            Ok(())
+        })
+        // Closing the main window quits the app, including pop-out windows.
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            worldbank::wb_indicator,
+            wiki::wiki_notes,
+            news::news_feed,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Monitor");
+}
