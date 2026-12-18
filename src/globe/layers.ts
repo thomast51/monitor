@@ -5,7 +5,7 @@ import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
 import { centroid, COMMODITIES, FLOW_COLORS, type Flow } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
-import { refreshArcs, setFlows, type Arc, type PathLine } from "./engine";
+import { refreshArcs, setFlows, type Arc, type FlowRing, type PathLine } from "./engine";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
 const MAX_ARCS = 70;
@@ -114,6 +114,14 @@ export function useFlowLayers(): LayerStatus {
 
   useEffect(() => setFlows({ paths }), [paths]);
   useEffect(() => setFlows({ arcs }), [arcs]);
+  // While a country's trade loads, a ring pulses on it: the wait is visible
+  // where the flows will appear.
+  const tradeLoading = !!tradeIso && trade.loading;
+  useEffect(() => {
+    const c = tradeLoading && tradeIso ? centroid(tradeIso) : null;
+    const rings: FlowRing[] = c ? [{ lat: c[1], lng: c[0], color: FLOW_COLORS.exports, size: 7 }] : [];
+    setFlows({ rings });
+  }, [tradeLoading, tradeIso]);
   useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
   useEffect(refreshArcs, [selection]);
 
@@ -127,6 +135,6 @@ export function useFlowLayers(): LayerStatus {
   track("undersea cables", cables);
   track("crude oil flows", oil);
   track("LNG flows", lng);
-  if (tradeIso) track(`${countryName(tradeIso)} trade`, trade);
+  if (tradeIso) track(`${countryName(tradeIso)}'s trade from UN Comtrade`, trade);
   return { loading, errors };
 }

@@ -7,21 +7,25 @@ import {
 } from "./flows";
 
 function useLoad<T>(key: string | null, load: () => Promise<T>): Loaded<T> {
-  const [state, setState] = useState<Loaded<T>>({ data: null, error: null, loading: !!key });
+  // The state remembers which key its data belongs to: right after the key
+  // changes, the previous key's data must not be shown (it would draw the
+  // new country's flows with the old country's partners for a moment).
+  const [state, setState] = useState<Loaded<T> & { key: string | null }>({ data: null, error: null, loading: !!key, key });
   useEffect(() => {
-    if (!key) return setState({ data: null, error: null, loading: false });
+    if (!key) return setState({ data: null, error: null, loading: false, key });
     let alive = true;
-    setState({ data: null, error: null, loading: true });
+    setState({ data: null, error: null, loading: true, key });
     load().then(
-      (data) => alive && setState({ data, error: null, loading: false }),
-      (e) => alive && setState({ data: null, error: String(e), loading: false }),
+      (data) => alive && setState({ data, error: null, loading: false, key }),
+      (e) => alive && setState({ data: null, error: String(e), loading: false, key }),
     );
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return state;
+  if (state.key !== key) return { data: null, error: null, loading: !!key };
+  return { data: state.data, error: state.error, loading: state.loading };
 }
 
 export function useGeoLayer(layer: "cables" | "lanes", enabled: boolean): Loaded<GeoLine[]> {
