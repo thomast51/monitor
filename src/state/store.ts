@@ -63,7 +63,7 @@ export interface RegionView {
   year: number | null;
 }
 
-export type GlobeMode = "metric" | "markets" | "fx" | "news" | "exposure";
+export type GlobeMode = "metric" | "markets" | "fx" | "news" | "exposure" | "none";
 
 export type WorkbenchKind = "line" | "indexed" | "stacked" | "bar" | "scatter";
 export interface WorkbenchConfig {
@@ -180,7 +180,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
 // Last session: a few choices are remembered on this computer and restored
 // at the next launch (theme, metric, selection, instrument, favourites).
 const SESSION_KEY = "monitor.session.v1";
-const SESSION_KEYS = ["theme", "metric", "selection", "focus", "symbol", "chartRange", "watchlist"] as const;
+const SESSION_KEYS = ["theme", "metric", "globeMode", "selection", "focus", "symbol", "chartRange", "watchlist"] as const;
 try {
   const saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
   if (saved && typeof saved === "object") {

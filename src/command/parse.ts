@@ -43,6 +43,7 @@ const MODE_WORDS: Record<string, GlobeMode> = {
   MARKETS: "markets", STOCKS: "markets", EQUITIES: "markets",
   FX: "fx", CURRENCY: "fx", CURRENCIES: "fx",
   NEWS: "news", ATTENTION: "news",
+  NONE: "none", OFF: "none", PLAIN: "none", CLEAR: "none",
 };
 
 /** Words after CHOKE that name a chokepoint. */
@@ -184,6 +185,7 @@ export function describe(p: Parsed): string | null {
   if (k.has("MAP") && p.globeMode)
     return p.globeMode === "markets" ? `Colour the globe by stock market performance${p.period ? `, ${p.period}` : ""}`
       : p.globeMode === "fx" ? `Colour the globe by currency moves against the dollar${p.period ? `, ${p.period}` : ""}`
+      : p.globeMode === "none" ? "Plain map: no statistic on the globe"
       : "Colour the globe by news attention";
   if (k.has("MAP")) return p.metric ? `Colour the globe by ${p.metric.label}` : null;
   if (k.has("LINE") || k.has("BAR")) return `${k.has("BAR") ? "Bar" : "Line"} chart${p.metric ? " of " + p.metric.label : ""}${who ? " for " + who : ""}`;

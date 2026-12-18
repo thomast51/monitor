@@ -219,7 +219,8 @@ export function GlobePanel() {
       )}
 
       <div className="globe-head">
-        <div className="kicker">{globeMode === "metric" ? metric?.group ?? "Indicator" : "Live"}</div>
+        <div className="kicker">{globeMode === "metric" ? metric?.group ?? "Indicator" : globeMode === "none" ? "Map" : "Live"}</div>
+        <div className="metric-row">
         <select
           className="metric-select"
           value={globeMode === "metric" ? metricCode : "@" + globeMode}
@@ -229,6 +230,7 @@ export function GlobePanel() {
             else setMetric(v);
           }}
         >
+          <option value="@none">Plain map (no statistic)</option>
           <optgroup label="Live">
             <option value="@markets">Stock markets (country funds)</option>
             <option value="@fx">Currencies vs US dollar</option>
@@ -245,6 +247,12 @@ export function GlobePanel() {
             </optgroup>
           ))}
         </select>
+        {globeMode !== "none" && (
+          <button className="metric-clear" title="Clear the map: back to plain countries" onClick={() => setGlobeMode("none")}>
+            ×
+          </button>
+        )}
+        </div>
         <div className="byline">
           {error && <span className="err">{error}</span>}
           {!loading && gd.byline}
@@ -313,7 +321,7 @@ export function GlobePanel() {
       )}
 
       <RegionOverlay />
-      <div className="legend" hidden={regionsOn}>
+      <div className="legend" hidden={regionsOn || globeMode === "none"}>
         <div className="legend-ramp">
           {scale.ramp.map((c, i) => (
             <div key={c + i} className="legend-cell">

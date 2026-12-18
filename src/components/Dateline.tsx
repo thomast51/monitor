@@ -120,6 +120,7 @@ function nyse(now: Date): { label: string; cls: string } {
 export function Dateline() {
   const now = new Date(useTick(15_000));
   const metric = metricByCode(useStore((s) => s.metric));
+  const plain = useStore((s) => s.globeMode) === "none";
   const selection = useStore((s) => s.selection);
   const market = nyse(now);
 
@@ -146,7 +147,7 @@ export function Dateline() {
         <i /> NYSE {market.label}
       </div>
       <div className="dl-context">
-        <span className="muted">Mapping</span> {metric?.label}
+        <span className="muted">Mapping</span> {plain ? "nothing (plain map)" : metric?.label}
         {selection.length > 0 && (
           <>
             <span className="muted"> · Selected</span>{" "}

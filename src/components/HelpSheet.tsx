@@ -40,7 +40,7 @@ const GESTURES: [string, string][] = [
 
 const COMMANDS: [string, string][] = [
   ["GDP FRA DEU ITA 2000-", "Compare a metric across countries"],
-  ["MAP INFL", "Colour the globe by a metric"],
+  ["MAP INFL  ·  MAP NONE", "Colour the globe by a metric, or clear it"],
   ["NEWS JPN FINANCE", "Filtered news"],
   ["SEL G7  ·  CLEAR", "Selection"],
   ["NVDA  ·  GOLD  ·  $MAR", "Chart and quote"],

@@ -501,8 +501,8 @@ export function getEngine(): Engine {
       const rank = iso ? live.ranks.get(iso) : undefined;
       return `<div class="globe-tip">
         <div class="tip-name">${f.properties.name}</div>
-        <div class="tip-metric">${live.metric?.label ?? ""}</div>
-        <div class="tip-value">${v ? fmtTip(v[1]) : "No data"}${v && v[0] ? `<span> · ${v[0]}</span>` : ""}</div>
+        ${live.metric?.code === "@Plain map" ? "" : `<div class="tip-metric">${live.metric?.label ?? ""}</div>
+        <div class="tip-value">${v ? fmtTip(v[1]) : "No data"}${v && v[0] ? `<span> · ${v[0]}</span>` : ""}</div>`}
         ${rank ? `<div class="tip-rank">Rank ${rank} of ${live.total}</div>` : ""}
         ${iso && live.notes.get(iso) ? `<div class="tip-note">${escapeHtml(live.notes.get(iso)!)}</div>` : ""}
       </div>`;

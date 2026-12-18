@@ -112,7 +112,10 @@ export function CountryPanel() {
           {focus}
           {memberOf.length > 0 && <> · {memberOf.join(" · ")}</>}
         </div>
-        <h1>{countryName(focus)}</h1>
+        <h1 className="country-title">
+          {notes?.thumbnail && <img className="country-flag" src={notes.thumbnail} alt="" />}
+          <span>{countryName(focus)}</span>
+        </h1>
         <button className="link" onClick={() => useStore.getState().flyTo(focus)}>
           Locate on globe
         </button>
@@ -160,7 +163,6 @@ export function CountryPanel() {
         {!notes && !notesErr && <Loader compact label="Loading Wikipedia…" />}
         {notes && (
           <>
-            {notes.thumbnail && <img className="notes-img" src={notes.thumbnail} alt="" />}
             {notes.summary.split("\n").filter(Boolean).slice(0, 3).map((p, i) => (
               <p key={i} className={i === 0 ? "lede" : ""}>{p}</p>
             ))}

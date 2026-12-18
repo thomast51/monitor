@@ -142,6 +142,10 @@ export function useGlobeData(): GlobeData {
       };
     }
 
+    if (mode === "none") {
+      return { ...base, metric: pseudo("Plain map", "index", false), byline: "No statistic · pick one above to colour the countries", loading: false, error: null };
+    }
+
     if (mode === "news") {
       const items = news.data?.items ?? [];
       for (const [iso, c] of newsCounts(items)) {

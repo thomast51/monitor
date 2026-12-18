@@ -824,3 +824,44 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .update-banner button { font: 600 10.5px var(--cond); letter-spacing: .08em; text-transform: uppercase; }
 .help-update { margin-top: 14px; font: 13px var(--serif); }
 .help-update button { font: 600 10.5px var(--cond); letter-spacing: .08em; text-transform: uppercase; margin-right: 8px; }
+
+/* Globe title row: metric selector and its clear button */
+.metric-row { display: flex; align-items: center; gap: 6px; }
+.metric-clear { border: 1px solid transparent; background: none; font: 20px/1 var(--serif); color: var(--graphite); cursor: pointer; padding: 0 5px 2px; }
+.metric-clear:hover { color: var(--vermilion); border-color: var(--rule); }
+
+/* Country panel: the flag (Wikipedia's lead image) beside the name */
+.country-title { display: flex; align-items: center; gap: 12px; }
+.country-flag { height: 0.8em; width: auto; max-width: 2.2em; object-fit: contain; border: 1px solid rgba(var(--ink-rgb), .35); flex: none; }
+
+/* ---------- Top bar on smaller screens (laptops, scaled displays) ----------
+   Least useful items go first; the layouts strip shrinks and scrolls
+   sideways rather than pushing the buttons off the edge. */
+.dateline > * { flex: none; }
+.dateline > .dl-context { flex: 1 1 0; min-width: 0; }
+.dateline > .dl-layouts { flex: 0 1 auto; min-width: 120px; overflow-x: auto; scrollbar-width: none; }
+.dl-layouts::-webkit-scrollbar { display: none; }
+.dl-layouts > * { flex: none; }
+@media (max-width: 1760px) {
+  .brand-sub { display: none; }
+  .dateline { gap: 14px; }
+}
+@media (max-width: 1620px) {
+  .dl-clocks > span:nth-child(n + 4):not(:last-child) { display: none; }
+}
+@media (max-width: 1480px) {
+  .dl-date { display: none; }
+  .dl-clocks { padding-left: 0; border-left: 0; }
+}
+@media (max-width: 1360px) {
+  .dl-context { display: none; }
+  .dateline > .dl-layouts { margin-left: auto; }
+  .dl-clocks > span:nth-child(n + 2):not(:last-child) { display: none; }
+  .dateline button kbd { display: none; }
+  .dateline { gap: 10px; padding: 0 8px; }
+}
+@media (max-width: 1220px) {
+  .dl-clocks { display: none; }
+  .dl-market { font-size: 9.5px; letter-spacing: .04em; }
+  .dl-layouts button, .dateline .dl-theme, .dl-command { padding-left: 6px; padding-right: 6px; }
+}

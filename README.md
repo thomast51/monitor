@@ -42,6 +42,7 @@ The first build made after both steps is the one to install by hand; from then o
   - `VS FRA DEU` (two countries head to head), `HELP`, `ABOUT`, `SOURCES`
   - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`, `OPEN SECTORS`, `OPEN CORR`, `REGIONS FRA` (or `OPEN REGIONS`)
 - **Globe**
+  - The × next to the statistic's name (or "Plain map" at the top of the list, or `MAP NONE`) clears the colours: plain countries, no legend. Pick any statistic to colour them again.
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
   - Click the ocean to clear the selection.
