@@ -834,7 +834,7 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .country-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
 /* The name reserves a fixed column, so the flag keeps its place for short and
    long names alike; only very long names push it further (or wrap). */
-.country-title > span { flex: 1 1 0; min-width: min-content; max-width: 360px; }
+.country-title > span { flex: 1 1 0; min-width: min-content; max-width: 7em; }
 .country-head { container-type: inline-size; }
 /* Narrow tabs: the gap, then the flag, shrink so the flag always stays inside. */
 @container (max-width: 520px) { .country-head .country-flag { height: 2em; } }
