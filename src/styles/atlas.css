@@ -831,11 +831,16 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .metric-clear:hover { color: var(--vermilion); border-color: var(--rule); }
 
 /* Country panel: the flag (Wikipedia's lead image) beside the name */
-.country-title { display: flex; align-items: center; gap: 0; }
+.country-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
 /* The name reserves a fixed column, so the flag keeps its place for short and
    long names alike; only very long names push it further (or wrap). */
-.country-title > span { flex: 0 1 auto; min-width: min(360px, 60%); }
-.country-flag { height: 2.6em; width: auto; max-width: 6.5em; margin-left: 28px; object-fit: contain; border: 1px solid rgba(var(--ink-rgb), .35); flex: none; }
+.country-title > span { flex: 1 1 0; min-width: min-content; max-width: 360px; }
+.country-head { container-type: inline-size; }
+/* Narrow tabs: the gap, then the flag, shrink so the flag always stays inside. */
+@container (max-width: 520px) { .country-head .country-flag { height: 2em; } }
+@container (max-width: 400px) { .country-head .country-flag { height: 1.5em; } }
+@container (max-width: 300px) { .country-head .country-flag { height: 1.1em; } }
+.country-flag { height: 2.6em; width: auto; max-width: 6.5em; margin-left: clamp(8px, 4cqw, 28px); object-fit: contain; border: 1px solid rgba(var(--ink-rgb), .35); flex: none; }
 
 /* ---------- Top bar on smaller screens (laptops, scaled displays) ----------
    Least useful items go first; the layouts strip shrinks and scrolls
