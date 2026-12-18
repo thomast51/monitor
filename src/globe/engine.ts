@@ -13,6 +13,7 @@ import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type S
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
 import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
+import { setArrows } from "./arrows";
 import { applyDetailTheme, detailElement, detailLabels, setDetailLoaded, type DetailLabel } from "./detail";
 
 /** Degrees between cap fill points: higher is much cheaper to build. */
@@ -141,6 +142,7 @@ function applyFlows() {
   const g = engine?.globe;
   if (!g) return;
   g.arcsData(flowState.arcs);
+  applyArrows();
   g.pathsData(flowState.paths);
   const chokes = flowState.choke ? CHOKEPOINTS : [];
   g.ringsData([...chokes, ...flowState.rings]);
@@ -233,6 +235,26 @@ function chokeLabel(c: Chokepoint) {
 }
 
 const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports";
+const arcStroke = (a: Arc) => (isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight);
+function arcAltitude(a: Arc) {
+  const span = angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180;
+  // Exports arc high, imports stay low: the two never sit on each other.
+  if (a.kind === "exports") return 0.05 + 0.24 * span;
+  if (a.kind === "imports") return 0.012 + 0.06 * span;
+  return 0.04 + 0.2 * span;
+}
+/** Trade arcs carry arrowheads travelling to their destination. */
+function applyArrows() {
+  const g = engine?.globe;
+  if (!g) return;
+  setArrows(
+    g,
+    flowState.arcs.filter(isTrade).map((a) => ({
+      startLat: a.startLat, startLng: a.startLng, endLat: a.endLat, endLng: a.endLng,
+      alt: arcAltitude(a), stroke: arcStroke(a), color: FLOW[a.kind] ?? a.color,
+    })),
+  );
+}
 
 function initFlowLayers(globe: GlobeInstance) {
   globe
@@ -244,28 +266,17 @@ function initFlowLayers(globe: GlobeInstance) {
       const a = d as Arc;
       const alpha = arcAlpha(a);
       const color = FLOW[a.kind] ?? a.color;
-      // Faint at the source, full at the destination.
-      return isTrade(a) ? [hexToRgba(color, alpha * 0.5), hexToRgba(color, alpha)] : [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
+      return isTrade(a) ? hexToRgba(color, 1) : [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
     })
-    .arcStroke((d: object) => {
-      const a = d as Arc;
-      return isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight;
-    })
+    .arcStroke((d: object) => arcStroke(d as Arc))
     // Height grows with distance but stays close to the surface: the default
     // sends intercontinental arcs far off the globe.
-    .arcAltitude((d: object) => {
-      const a = d as Arc;
-      const span = angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180;
-      // Exports arc high, imports stay low: the two never sit on each other.
-      if (a.kind === "exports") return 0.08 + 0.42 * span;
-      if (a.kind === "imports") return 0.02 + 0.1 * span;
-      return 0.04 + 0.2 * span;
-    })
-    // Trade: short fast dashes read as arrows travelling to the destination.
-    .arcDashLength((d: object) => (isTrade(d as Arc) ? 0.07 : 0.4))
-    .arcDashGap((d: object) => (isTrade(d as Arc) ? 0.035 : 0.25))
+    .arcAltitude((d: object) => arcAltitude(d as Arc))
+    // Trade arcs are solid; their direction comes from travelling arrowheads.
+    .arcDashLength((d: object) => (isTrade(d as Arc) ? 1 : 0.4))
+    .arcDashGap((d: object) => (isTrade(d as Arc) ? 0 : 0.25))
     .arcDashInitialGap(() => Math.random())
-    .arcDashAnimateTime((d: object) => (isTrade(d as Arc) ? 2600 : 5200 - 2400 * (d as Arc).weight))
+    .arcDashAnimateTime((d: object) => (isTrade(d as Arc) ? 0 : 5200 - 2400 * (d as Arc).weight))
     .arcsTransitionDuration(0)
     .arcLabel((d: object) => `<div class="globe-tip">${(d as Arc).label}</div>`)
     .pathPoints("points")
@@ -442,6 +453,7 @@ export function applyGlobeTheme() {
   g.backgroundColor(PAPER);
   (g.globeMaterial() as MeshBasicMaterial).color.set(OCEAN);
   refresh();
+  applyArrows();
   g.pathColor(g.pathColor());
   g.ringColor(g.ringColor());
   refreshArcs();

@@ -263,8 +263,8 @@ export function GlobePanel() {
           ))}
           {layers.trade && (
             <div className="trade-key">
-              <span><i style={{ background: FLOW_COLORS.exports }} />Exports: high arcs, out to partners</span>
-              <span><i style={{ background: FLOW_COLORS.imports }} />Imports: low arcs, in to the country</span>
+              <span><i style={{ background: FLOW_COLORS.exports }} />Exports: high arcs, arrows out to partners</span>
+              <span><i style={{ background: FLOW_COLORS.imports }} />Imports: low arcs, arrows in to the country</span>
             </div>
           )}
           {flowStatus.errors.map((e) => (

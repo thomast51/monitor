@@ -5,7 +5,7 @@ import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
 import { centroid, COMMODITIES, FLOW_COLORS, type Flow } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
-import { refreshArcs, setFlows, type Arc, type FlowRing, type PathLine } from "./engine";
+import { refreshArcs, setFlows, type Arc, type PathLine } from "./engine";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
 const MAX_ARCS = 70;
@@ -113,16 +113,7 @@ export function useFlowLayers(): LayerStatus {
   }, [layers.oil, layers.lng, layers.trade, oil.data, lng.data, trade.data, tradeIso]);
 
   useEffect(() => setFlows({ paths }), [paths]);
-  const rings = useMemo(() => {
-    const out: FlowRing[] = [];
-    for (const a of arcs) {
-      if (a.kind === "exports") out.push({ lat: a.endLat, lng: a.endLng, color: FLOW_COLORS.exports, size: 1.2 + 2.2 * a.weight });
-    }
-    const imp = arcs.find((a) => a.kind === "imports");
-    if (imp) out.push({ lat: imp.endLat, lng: imp.endLng, color: FLOW_COLORS.imports, size: 3.4 });
-    return out;
-  }, [arcs]);
-  useEffect(() => setFlows({ arcs, rings }), [arcs, rings]);
+  useEffect(() => setFlows({ arcs }), [arcs]);
   useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
   useEffect(refreshArcs, [selection]);
 
