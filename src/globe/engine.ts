@@ -18,8 +18,13 @@ const OCEAN = "#D6DDD8";
 const STROKE = "rgba(22,21,19,0.55)";
 const SIDE = "#8E877A";
 /** Degrees between cap fill points: higher is much cheaper to build. */
-const CAP_RESOLUTION = 8;
+const CAP_RESOLUTION = 5;
 const BATCH = 18;
+/** Height of country fills above the sphere, as a fraction of its radius.
+ *  The fills are flat triangles between grid points, so their middles sag
+ *  inward (~0.5% at CAP_RESOLUTION 5); below this the ocean shows through
+ *  and flickers (z-fighting). Lines and markers sit just above it. */
+const BASE_ALT = 0.007;
 export const HOME_VIEW = { lat: 28, lng: 12, altitude: 2.3 };
 
 const materials = new Map<string, MeshBasicMaterial>();
@@ -95,6 +100,7 @@ function applyFlows() {
   const chokes = flowState.choke ? CHOKEPOINTS : [];
   g.ringsData(chokes);
   g.htmlElementsData(chokes);
+  requestAnimationFrame(updateLabelVisibility);
 }
 
 export function setFlows(next: Partial<typeof flowState>) {
@@ -107,8 +113,26 @@ export function refreshArcs() {
   engine?.globe.arcColor(engine.globe.arcColor());
 }
 
+const labelEls = new Map<string, HTMLElement>();
+
+/** Hides labels on the far side of the globe. Done here rather than with
+ *  globe.gl's visibility modifier, which only runs after the camera moves. */
+function updateLabelVisibility() {
+  const g = engine?.globe;
+  if (!g || !labelEls.size) return;
+  const pov = g.pointOfView();
+  for (const c of CHOKEPOINTS) {
+    const el = labelEls.get(c.id);
+    if (!el) continue;
+    const visible = angle(c.lat, c.lng, pov.lat, pov.lng) < 80;
+    el.style.opacity = visible ? "1" : "0";
+    el.style.pointerEvents = visible ? "auto" : "none";
+  }
+}
+
 function chokeLabel(c: Chokepoint) {
   const el = document.createElement("div");
+  labelEls.set(c.id, el);
   el.className = "choke-label";
   el.innerHTML = `<i></i><span>${c.name}</span>`;
   el.title = c.oil ? `${c.name} · oil ${c.oil}` : c.name;
@@ -149,7 +173,7 @@ function initFlowLayers(globe: GlobeInstance) {
     .pathPoints("points")
     .pathPointLat((p: unknown) => (p as [number, number])[1])
     .pathPointLng((p: unknown) => (p as [number, number])[0])
-    .pathPointAlt(0.0045)
+    .pathPointAlt(BASE_ALT + 0.001)
     .pathStroke(null)
     .pathColor((d: object) => PATH_STYLE[(d as PathLine).kind].color)
     .pathDashLength((d: object) => PATH_STYLE[(d as PathLine).kind].dash)
@@ -163,16 +187,16 @@ function initFlowLayers(globe: GlobeInstance) {
     .ringMaxRadius(2.6)
     .ringPropagationSpeed(1.6)
     .ringRepeatPeriod(1700)
-    .ringAltitude(0.006)
+    .ringAltitude(BASE_ALT + 0.002)
     .htmlLat("lat")
     .htmlLng("lng")
-    .htmlAltitude(0.01)
+    .htmlAltitude(BASE_ALT + 0.004)
     .htmlElement((d: object) => chokeLabel(d as Chokepoint))
     .htmlTransitionDuration(0)
-    .htmlElementVisibilityModifier((el: HTMLElement, visible: boolean) => {
-      el.style.opacity = visible ? "1" : "0";
-      el.style.pointerEvents = visible ? "auto" : "none";
-    });
+    .htmlElementVisibilityModifier(() => updateLabelVisibility());
+  globe.controls().addEventListener("change", updateLabelVisibility);
+  // Programmatic camera moves (fly-to, reset) do not always fire "change".
+  setInterval(updateLabelVisibility, 300);
 }
 
 type Listener = () => void;
@@ -210,8 +234,8 @@ export function refresh() {
     .polygonAltitude((d: object) => {
       const i = iso(d);
       if (i && L.selection.includes(i)) return 0.028;
-      if (i && i === L.hover) return 0.014;
-      return 0.004;
+      if (i && i === L.hover) return 0.016;
+      return BASE_ALT;
     });
 }
 
