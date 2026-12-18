@@ -27,6 +27,8 @@ pub struct AppState {
     pub comtrade_gate: Mutex<Option<Instant>>,
     /// Trade requests from the UI in progress (the prefetch waits for them).
     pub comtrade_user: std::sync::atomic::AtomicUsize,
+    /// Set when the free quota is used up: no Comtrade calls until then.
+    pub comtrade_blocked: std::sync::Mutex<Option<Instant>>,
     /// One regional dataset download at a time (OECD, DOSE).
     pub regions_gate: Mutex<()>,
     /// One region-shape download at a time.
@@ -63,6 +65,7 @@ pub fn run() {
                 yahoo_crumb: Mutex::new(None),
                 comtrade_gate: Mutex::new(None),
                 comtrade_user: Default::default(),
+                comtrade_blocked: std::sync::Mutex::new(None),
                 regions_gate: Mutex::new(()),
                 shapes_gate: Mutex::new(()),
             });

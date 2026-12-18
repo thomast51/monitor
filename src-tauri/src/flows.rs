@@ -129,10 +129,36 @@ pub struct TradeData {
     pub missing: Vec<u32>,
 }
 
+/// The free API's quota message ("... replenished in 00:25:56.") → seconds.
+fn quota_wait(msg: &str) -> Option<u64> {
+    let i = msg.find("replenished in ")? + "replenished in ".len();
+    let mut parts = msg[i..].trim_end_matches('.').split(':').map(|p| p.trim().parse::<u64>().ok());
+    let (h, m, s) = (parts.next()??, parts.next()??, parts.next()??);
+    Some(h * 3600 + m * 60 + s)
+}
+
+/// Seconds the rate limiter asks to wait ("Try again in 3 seconds.").
+fn retry_after(msg: &str) -> Option<u64> {
+    let i = msg.find("Try again in ")? + "Try again in ".len();
+    msg[i..].split_whitespace().next()?.parse().ok()
+}
+
+/// Error text while the quota is used up, with the time left.
+fn quota_message(until: Instant) -> String {
+    let mins = until.saturating_duration_since(Instant::now()).as_secs().div_ceil(60).max(1);
+    format!("UN Comtrade's free hourly quota is used up; it refills in about {mins} min. Trade already downloaded still shows.")
+}
+
 async fn comtrade(state: &AppState, query: &str) -> Result<Vec<serde_json::Value>, String> {
     let url = format!("{COMTRADE_URL}?{query}");
     let mut last_err = String::new();
     for attempt in 0..4 {
+        // Quota used up: fail at once instead of queueing doomed requests.
+        if let Some(until) = *state.comtrade_blocked.lock().unwrap() {
+            if Instant::now() < until {
+                return Err(quota_message(until));
+            }
+        }
         let text = {
             let mut last = state.comtrade_gate.lock().await;
             if let Some(t) = *last {
@@ -145,7 +171,7 @@ async fn comtrade(state: &AppState, query: &str) -> Result<Vec<serde_json::Value
                 state
                     .http
                     .get(&url)
-                    .timeout(Duration::from_secs(60))
+                    .timeout(Duration::from_secs(45))
                     .send()
                     .await
                     .map_err(|e| e.to_string())?
@@ -157,18 +183,35 @@ async fn comtrade(state: &AppState, query: &str) -> Result<Vec<serde_json::Value
             *last = Some(Instant::now());
             r
         };
+        let mut wait = Duration::from_secs(2 * (attempt + 1));
         match text.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string())) {
             Ok(v) => {
                 if let Some(rows) = v["data"].as_array() {
                     return Ok(rows.clone());
                 }
                 last_err = v["message"].as_str().or(v["error"].as_str()).unwrap_or("no data").to_string();
+                if last_err.contains("quota") {
+                    let until = Instant::now() + Duration::from_secs(quota_wait(&last_err).unwrap_or(30 * 60));
+                    *state.comtrade_blocked.lock().unwrap() = Some(until);
+                    eprintln!("[comtrade] quota used up: {last_err}");
+                    return Err(quota_message(until));
+                }
+                if let Some(s) = retry_after(&last_err) {
+                    wait = Duration::from_millis(s * 1000 + 500);
+                }
             }
             Err(e) => last_err = e,
         }
-        tokio::time::sleep(Duration::from_secs(2 * (attempt + 1))).await;
+        if attempt < 3 {
+            tokio::time::sleep(wait).await;
+        }
     }
     Err(format!("UN Comtrade: {last_err}"))
+}
+
+/// True while the quota is used up (the prefetch stops).
+pub fn comtrade_blocked(state: &AppState) -> bool {
+    state.comtrade_blocked.lock().unwrap().is_some_and(|u| Instant::now() < u)
 }
 
 fn parse_rows(rows: &[serde_json::Value]) -> Vec<TradeRow> {
@@ -222,6 +265,10 @@ pub async fn prefetch_trade(state: &AppState) {
         for flow in ["X", "M"] {
             if state.cache.get::<TradeData>(&trade_key("TOTAL", flow, &[code]), WEEK, true).await.is_some() {
                 continue;
+            }
+            if comtrade_blocked(state) {
+                eprintln!("[comtrade] prefetch stopped: quota used up ({fetched} downloaded)");
+                return;
             }
             while state.comtrade_user.load(Ordering::SeqCst) > 0 {
                 tokio::time::sleep(Duration::from_millis(500)).await;
@@ -373,6 +420,35 @@ pub struct ProductRow {
     pub value: f64,
 }
 
+/// The last three complete years, for one Comtrade call ("2025,2024,2023").
+fn recent_years() -> String {
+    let y = chrono::Utc::now().year();
+    format!("{},{},{}", y - 1, y - 2, y - 3)
+}
+
+/// HS-chapter rows of the newest year present in a multi-year answer.
+fn newest_products(raw: &[serde_json::Value]) -> Option<Products> {
+    let year = raw.iter().filter_map(|r| r["refYear"].as_i64()).max()? as i32;
+    let mut rows: Vec<ProductRow> = raw
+        .iter()
+        .filter(|r| r["refYear"].as_i64() == Some(year as i64))
+        .filter_map(|r| {
+            Some(ProductRow {
+                code: r["cmdCode"].as_str()?.to_string(),
+                desc: r["cmdDesc"].as_str().unwrap_or("").to_string(),
+                value: r["primaryValue"].as_f64()?,
+            })
+        })
+        .filter(|r| r.code.len() == 2 && r.value > 0.0)
+        .collect();
+    if rows.is_empty() {
+        return None;
+    }
+    rows.sort_by(|a, b| b.value.total_cmp(&a.value));
+    let total = rows.iter().map(|r| r.value).sum();
+    Some(Products { year, total, rows })
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Products {
     pub year: i32,
@@ -389,36 +465,14 @@ pub async fn country_products(state: tauri::State<'_, AppState>, reporter: u32) 
     if let Some(hit) = state.cache.get::<Products>(&key, WEEK, true).await {
         return Ok(hit);
     }
-    let this_year = chrono::Utc::now().year();
-    let mut last_err = None;
-    for year in [this_year - 1, this_year - 2, this_year - 3] {
-        let q = format!(
-            "reporterCode={reporter}&period={year}&cmdCode=AG2&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true"
-        );
-        match comtrade(&state, &q).await {
-            Ok(raw) if !raw.is_empty() => {
-                let mut rows: Vec<ProductRow> = raw
-                    .iter()
-                    .filter_map(|r| {
-                        Some(ProductRow {
-                            code: r["cmdCode"].as_str()?.to_string(),
-                            desc: r["cmdDesc"].as_str().unwrap_or("").to_string(),
-                            value: r["primaryValue"].as_f64()?,
-                        })
-                    })
-                    .filter(|r| r.code.len() == 2 && r.value > 0.0)
-                    .collect();
-                rows.sort_by(|a, b| b.value.total_cmp(&a.value));
-                let total = rows.iter().map(|r| r.value).sum();
-                let out = Products { year, total, rows };
-                state.cache.put(&key, &out, true).await;
-                return Ok(out);
-            }
-            Ok(_) => {}
-            Err(e) => last_err = Some(e),
-        }
-    }
-    Err(last_err.unwrap_or_else(|| "No recent export data reported".into()))
+    let q = format!(
+        "reporterCode={reporter}&period={}&cmdCode=AG2&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true",
+        recent_years()
+    );
+    let raw = comtrade(&state, &q).await?;
+    let out = newest_products(&raw).ok_or_else(|| "No export data reported for the last three years".to_string())?;
+    state.cache.put(&key, &out, true).await;
+    Ok(out)
 }
 
 /// What one country trades with one partner, by HS chapter, as reported by
@@ -440,36 +494,15 @@ pub async fn route_products(
     }
     state.comtrade_user.fetch_add(1, Ordering::SeqCst);
     let r = async {
-        let this_year = chrono::Utc::now().year();
-        let mut last_err = None;
-        for year in [this_year - 1, this_year - 2, this_year - 3] {
-            let q = format!(
-                "reporterCode={reporter}&partnerCode={partner}&period={year}&cmdCode=AG2&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true"
-            );
-            match comtrade(&state, &q).await {
-                Ok(raw) if !raw.is_empty() => {
-                    let mut rows: Vec<ProductRow> = raw
-                        .iter()
-                        .filter_map(|r| {
-                            Some(ProductRow {
-                                code: r["cmdCode"].as_str()?.to_string(),
-                                desc: r["cmdDesc"].as_str().unwrap_or("").to_string(),
-                                value: r["primaryValue"].as_f64()?,
-                            })
-                        })
-                        .filter(|r| r.code.len() == 2 && r.value > 0.0)
-                        .collect();
-                    rows.sort_by(|a, b| b.value.total_cmp(&a.value));
-                    let total = rows.iter().map(|r| r.value).sum();
-                    let out = Products { year, total, rows };
-                    state.cache.put(&key, &out, true).await;
-                    return Ok(out);
-                }
-                Ok(_) => {}
-                Err(e) => last_err = Some(e),
-            }
-        }
-        Err(last_err.unwrap_or_else(|| "No recent data reported for this route".into()))
+        let q = format!(
+            "reporterCode={reporter}&partnerCode={partner}&period={}&cmdCode=AG2&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true",
+            recent_years()
+        );
+        let raw = comtrade(&state, &q).await?;
+        let out = newest_products(&raw)
+            .ok_or_else(|| "No product detail reported for this route in the last three years (some countries publish late, or not at all).".to_string())?;
+        state.cache.put(&key, &out, true).await;
+        Ok(out)
     }
     .await;
     state.comtrade_user.fetch_sub(1, Ordering::SeqCst);

@@ -189,7 +189,8 @@ const routeData: { current: Products | null } = { current: null };
 /** What is traded on one route, by HS chapter (UN Comtrade). */
 function RouteCard({ route }: { route: Route }) {
   const [s, set] = useState<{ data: Products | null; error: string | null }>({ data: null, error: null });
-  const key = `${route.reporter}-${route.partner}-${route.flow}`;
+  const [attempt, setAttempt] = useState(0);
+  const key = `${route.reporter}-${route.partner}-${route.flow}-${attempt}`;
   useEffect(() => {
     let alive = true;
     set({ data: null, error: null });
@@ -223,7 +224,14 @@ function RouteCard({ route }: { route: Route }) {
         {d && <span className="route-total"> ${fmtBig(d.total)}</span>}
       </h3>
       {!d && !s.error && <Loader label={`Asking UN Comtrade what ${countryName(from)} sells to ${countryName(to)}…`} />}
-      {s.error && <p className="err">{s.error}</p>}
+      {s.error && (
+        <p className="err">
+          {s.error.replace(/^Error: /, "")}{" "}
+          <button className="link" onClick={() => setAttempt((n) => n + 1)}>
+            Retry
+          </button>
+        </p>
+      )}
       {d && (
         <table className="grid-table dense">
           <tbody>
