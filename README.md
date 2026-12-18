@@ -25,6 +25,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
   - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
   - `OPEN WORKBENCH`, `NIGHT`, `DAY`
+  - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`
 - **Globe**
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
@@ -33,6 +34,14 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
 - **Workbench** (Analysis layout): pick metric A (and B), countries and a chart type: Line (B on a right axis), Indexed (first year = 100), Stacked, Bar (latest value) or Scatter (A across, B up, one dot per country). "Copy data" puts the chart's numbers on the clipboard as CSV.
 - **Pen**: press `D` (or the Pen button in the top bar) to draw anywhere in the window, over any panel. Colours 1–6 or the rainbow swatch for any colour, three widths, `Ctrl+Z` undo, `D` or `Esc` to stop (the drawing stays), `Shift+D` erases everything. Each window, pop-outs included, has its own drawings; nothing is saved. Stock charts keep their own drawing tools in the Chart panel's left rail.
+- **Live globe modes**: the globe's selector has a Live group above the statistics.
+  - Stock markets: each country's US-listed fund (EWJ, EWG, …, in dollars) over the chosen period; click a country to chart its fund.
+  - Currencies: change against the US dollar (+ means the currency gained).
+  - News attention: how many stories on the wire right now mention each country.
+  - Exports of a commodity: its share of each country's goods exports. Set from a commodity quote's "Show on globe".
+- **Commodity quotes** (CL=F, NG=F, GC=F, HG=F, ZW=F, KC=F, …) end with "Who depends on it": the countries whose exports rest most on that commodity, by share or by value (UN Comtrade).
+- **Yield curve** (Markets layout, behind the globe): US Treasury curve today against a month and a year ago, the 10Y−2Y and 10Y−3M spreads over two years, inversion flagged.
+- **Calendar** (Markets layout, behind the quote): Fed rate decisions, BEA and Census releases, and the next earnings of the stocks in the watchlist (click one to open its quote). CPI and jobs-report dates are missing because BLS blocks automated requests.
 - **Night edition**: the Night/Day button in the top bar, or `NIGHT` / `DAY`.
 - **Flows**: the globe's Layers button toggles shipping lanes, chokepoints, crude oil, LNG, trade (of the focused country) and undersea cables. The Flows panel holds the tables behind them; clicking a row selects the countries, so the News panel follows. Hover an arc for its value.
 - **Markets**
@@ -45,13 +54,16 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **Wikipedia** (country notes).
 - **Markets**: Yahoo Finance public endpoints (unofficial, no key, about 15 minutes delayed): prices, candles, fundamentals, search and company news.
 - **Flows**: UN Comtrade (trade, crude oil HS 2709, LNG HS 271111; importer-reported, cached a week), TeleGeography submarine cable map, Global Shipping Lanes by P. Benden (CC BY 4.0), chokepoint volumes from U.S. EIA estimates.
+- **Live globe**: Yahoo Finance (country funds, currency pairs), UN Comtrade all-exporter totals (cached a week).
+- **Yields and calendar**: U.S. Treasury daily par yield curve CSV (cached 6 hours); Federal Reserve FOMC calendar, BEA release schedule, Census economic indicator calendar (cached a day).
 - **News**: RSS feeds from 16 outlets, plus GDELT for country-filtered news. GDELT allows at most one request every 5 seconds; when it refuses, the feed falls back to RSS only.
 
 ## Layout
 
 ```
-src-tauri/src/   Rust: worldbank.rs, wiki.rs, news.rs, cache.rs, lib.rs
-src/panels/      Globe, Country, Compare, Ranking, News
+src-tauri/src/   Rust: worldbank.rs, wiki.rs, news.rs, markets.rs, flows.rs, macro_data.rs, cache.rs, lib.rs
+src/panels/      Globe, Country, Compare, Ranking, News, Chart, Quote, Watchlist, Flows, Workbench, Yields, Calendar
+src/globe/       shared globe engine, flow layers, live modes
 src/command/     command bar parser and actions
 src/workspace/   dockview layout, pop-out windows
 src/state/       shared selection store, synced across windows

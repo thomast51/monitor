@@ -610,3 +610,45 @@ label.check input { accent-color: var(--ink); margin: 0; }
 :root[data-theme="night"] .swatch-oil { background: #D9A441; }
 :root[data-theme="night"] .swatch-lng, :root[data-theme="night"] .swatch-cables { background: #6CB2D6; }
 :root[data-theme="night"] .swatch-trade { background: linear-gradient(90deg, #E0583E 50%, #5FA37F 50%); }
+
+/* ---------- Globe live modes ---------- */
+.globe-period { margin-top: 6px; pointer-events: auto; }
+.globe-tip .tip-note { margin-top: 3px; font: italic 12px var(--serif); color: var(--graphite); max-width: 260px; white-space: normal; }
+
+/* ---------- Commodity exposure (Quote panel) ---------- */
+.exposure-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.exposure-tools button.small { font-size: 11px; padding: 2px 8px; }
+.exposure tbody tr { cursor: pointer; }
+.exposure tbody tr:hover { background: var(--paper-2); }
+.small-note { font-size: 11px; margin: 6px 0 0; }
+
+/* ---------- Yield curve ---------- */
+.yields-body { overflow-y: auto; height: 100%; padding: 4px 14px 16px; }
+.yields-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.yields-figs .figure { cursor: default; }
+.yields-figs .figure:nth-child(n) { padding-left: 8px; border-left: 1px solid var(--rule); }
+.yields-figs .figure:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
+.fig-sub { font: 11px var(--sans); color: var(--graphite); margin-top: 1px; }
+.fig-value.down, .fig-sub .down { color: var(--vermilion); }
+.yields .section-title { margin-top: 14px; }
+.yields-chart { height: 220px; }
+
+/* ---------- Calendar ---------- */
+.cal-day { border-top: 1px solid var(--rule); padding: 8px 14px 6px; }
+.cal-day.past { opacity: 0.5; }
+.cal-day.today { border-top: 2px solid var(--vermilion); background: rgba(var(--ink-rgb), 0.03); }
+.cal-date { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; }
+.cal-date b { font: 600 14px var(--serif); }
+.cal-date span { font: italic 12px var(--serif); color: var(--graphite); }
+.cal-day.today .cal-date span { color: var(--vermilion); font-weight: 600; }
+.cal-day ul { list-style: none; margin: 0; padding: 0; }
+.cal-ev { display: grid; grid-template-columns: 74px 64px 1fr; gap: 8px; padding: 3px 0; align-items: baseline; }
+.cal-ev.earnings { cursor: pointer; }
+.cal-ev.earnings:hover .cal-title { color: var(--vermilion); }
+.cal-kind { font: 600 9.5px var(--cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--graphite); }
+.cal-ev.fed .cal-kind { color: var(--vermilion); }
+.cal-ev.earnings .cal-kind { color: var(--teal); }
+.cal-time { font: 11px var(--mono); color: var(--graphite); }
+.cal-title { font: 13px var(--sans); }
+.cal-title em { display: block; font: italic 12px var(--serif); color: var(--graphite); }
+.cal-ev.fed .cal-title { font-weight: 600; }

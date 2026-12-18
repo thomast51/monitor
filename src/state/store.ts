@@ -5,6 +5,7 @@ import { DEFAULT_METRIC } from "../lib/metrics";
 import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
 import type { LayerKey } from "../lib/flows";
 import type { Theme } from "../lib/color";
+import type { Period } from "../lib/worldMarkets";
 
 export type ChartType = "line" | "bar";
 export type NewsCategory = "all" | "world" | "finance";
@@ -37,9 +38,17 @@ export interface SharedState {
   flowsTab: FlowsTab;
   /** Day (paper) or night edition. */
   theme: Theme;
+  /** What colours the globe: a World Bank metric, or a live mode. */
+  globeMode: GlobeMode;
+  /** Period for the markets and currency modes. */
+  marketPeriod: Period;
+  /** Futures symbol whose exporters colour the globe in "exposure" mode. */
+  exposure: string;
   /** Workbench chart settings (metric B "" = none). */
   workbench: WorkbenchConfig;
 }
+
+export type GlobeMode = "metric" | "markets" | "fx" | "news" | "exposure";
 
 export type WorkbenchKind = "line" | "indexed" | "stacked" | "bar" | "scatter";
 export interface WorkbenchConfig {
@@ -71,6 +80,7 @@ export interface Actions {
   setFlowsTab: (tab: FlowsTab) => void;
   setTheme: (t: Theme) => void;
   setWorkbench: (patch: Partial<WorkbenchConfig>) => void;
+  setGlobeMode: (m: GlobeMode, opts?: { period?: Period; exposure?: string }) => void;
   setSymbol: (symbol: string) => void;
   addFavourite: (symbol: string, label?: string) => void;
   removeFavourite: (symbol: string) => void;
@@ -79,7 +89,7 @@ export interface Actions {
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure",
 ];
 
 export const useStore = create<SharedState & Actions>((set, get) => ({
@@ -98,9 +108,19 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   chokepoint: null,
   flowsTab: "oil",
   theme: "day",
+  globeMode: "metric",
+  marketPeriod: "1D",
+  exposure: "CL=F",
   workbench: { a: null, b: "", kind: "line", log: false, sizeByPop: true },
 
-  setMetric: (metric) => set({ metric }),
+  // Picking a statistic puts the globe back on statistics.
+  setMetric: (metric) => set({ metric, globeMode: "metric" }),
+  setGlobeMode: (globeMode, opts) =>
+    set({
+      globeMode,
+      ...(opts?.period ? { marketPeriod: opts.period } : {}),
+      ...(opts?.exposure ? { exposure: opts.exposure } : {}),
+    }),
   select: (iso3, mode = "replace") => {
     const cur = get().selection;
     if (mode === "replace") return set({ selection: [iso3], focus: iso3 });

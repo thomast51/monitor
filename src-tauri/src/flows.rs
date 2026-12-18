@@ -259,3 +259,68 @@ pub async fn trade_flows(
     }
     Ok(out)
 }
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ExporterRow {
+    pub reporter: u32,
+    pub year: i32,
+    /// Exports of the commodity, US dollars.
+    pub value: f64,
+    /// All goods exports of the same reporter and year, when reported.
+    pub total: Option<f64>,
+}
+
+/// Every country's exports of the given HS code(s) (comma-separated, summed)
+/// with their total exports, newest of the last two complete years each.
+#[tauri::command]
+pub async fn commodity_exporters(state: tauri::State<'_, AppState>, hs: String) -> Result<Vec<ExporterRow>, String> {
+    let key = format!("exporters-{hs}");
+    if let Some(hit) = state.cache.get::<Vec<ExporterRow>>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    let this_year = chrono::Utc::now().year();
+    let mut by: HashMap<(u32, i32), (f64, Option<f64>)> = HashMap::new();
+    let mut first_err: Option<String> = None;
+    for year in [this_year - 1, this_year - 2] {
+        for (cmd, is_total) in [(hs.as_str(), false), ("TOTAL", true)] {
+            let q = format!(
+                "period={year}&cmdCode={cmd}&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0"
+            );
+            match comtrade(&state, &q).await {
+                Ok(raw) => {
+                    for r in parse_rows(&raw) {
+                        let e = by.entry((r.reporter, r.year)).or_insert((0.0, None));
+                        if is_total {
+                            e.1 = Some(r.value);
+                        } else {
+                            e.0 += r.value;
+                        }
+                    }
+                }
+                Err(e) => {
+                    first_err.get_or_insert(e);
+                }
+            }
+        }
+    }
+    // Newest year per reporter that has commodity exports.
+    let mut best: HashMap<u32, ExporterRow> = HashMap::new();
+    for ((reporter, year), (value, total)) in by {
+        if value <= 0.0 {
+            continue;
+        }
+        let keep = best.get(&reporter).map_or(true, |b| year > b.year);
+        if keep {
+            best.insert(reporter, ExporterRow { reporter, year, value, total });
+        }
+    }
+    let mut out: Vec<ExporterRow> = best.into_values().collect();
+    out.sort_by(|a, b| b.value.total_cmp(&a.value));
+    if out.is_empty() {
+        return Err(first_err.unwrap_or_else(|| "UN Comtrade returned no data".into()));
+    }
+    if first_err.is_none() {
+        state.cache.put(&key, &out, true).await;
+    }
+    Ok(out)
+}

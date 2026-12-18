@@ -412,3 +412,69 @@ pub async fn market_profile(state: tauri::State<'_, AppState>, symbol: String) -
     }
     Err(last_err)
 }
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Perf {
+    pub symbol: String,
+    pub price: Option<f64>,
+    /// Percentage change by period key (1D, 5D, 1M, YTD, 1Y).
+    pub changes: std::collections::HashMap<String, f64>,
+    pub error: Option<String>,
+}
+
+/// Close on or before `t_ms`, from daily candles (oldest first).
+fn close_at(candles: &[Candle], t_ms: i64) -> Option<f64> {
+    candles.iter().rev().find(|c| c.t <= t_ms).map(|c| c.c)
+}
+
+fn perf_of(symbol: String, d: &ChartData) -> Perf {
+    let mut changes = std::collections::HashMap::new();
+    let c = &d.candles;
+    let last = d.meta.price.or_else(|| c.last().map(|k| k.c));
+    if let (Some(last), true) = (last, c.len() >= 2) {
+        let pct = |base: Option<f64>| base.filter(|b| *b != 0.0).map(|b| (last / b - 1.0) * 100.0);
+        let n = c.len();
+        let now = c[n - 1].t;
+        let day = 24 * 3600 * 1000;
+        let year_start = {
+            use chrono::{Datelike, TimeZone};
+            let dt = chrono::Utc.timestamp_millis_opt(now).single().unwrap_or_else(chrono::Utc::now);
+            chrono::Utc
+                .with_ymd_and_hms(dt.year(), 1, 1, 0, 0, 0)
+                .single()
+                .map(|t| t.timestamp_millis())
+                .unwrap_or(now)
+        };
+        let entries = [
+            ("1D", pct(Some(c[n - 2].c))),
+            ("5D", pct(c.get(n.saturating_sub(6)).map(|k| k.c))),
+            ("1M", pct(close_at(c, now - 30 * day))),
+            ("YTD", pct(close_at(c, year_start - 1))),
+            ("1Y", pct(c.first().map(|k| k.c))),
+        ];
+        for (k, v) in entries {
+            if let Some(v) = v.filter(|v| v.is_finite()) {
+                changes.insert(k.to_string(), v);
+            }
+        }
+    }
+    Perf { symbol, price: last, changes, error: None }
+}
+
+/// Performance over several periods for many symbols (country funds,
+/// currencies), from one year of daily closes each, six at a time.
+#[tauri::command]
+pub async fn market_perf(state: tauri::State<'_, AppState>, symbols: Vec<String>) -> Result<Vec<Perf>, String> {
+    let st: &AppState = &state;
+    let out = stream::iter(symbols)
+        .map(|sym| async move {
+            match chart(st, &sym, "1y", "1d").await {
+                Ok(d) => perf_of(sym, &d),
+                Err(e) => Perf { symbol: sym, price: None, changes: Default::default(), error: Some(e) },
+            }
+        })
+        .buffered(6)
+        .collect::<Vec<_>>()
+        .await;
+    Ok(out)
+}

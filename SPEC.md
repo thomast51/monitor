@@ -108,7 +108,9 @@ Tauri 2
 | Oil and gas trade | Energy Institute Statistical Review, EIA | No (EIA: free key) | Yearly bilateral flows, bundled as static data. |
 | Goods trade, oil, LNG | UN Comtrade public preview API | No | One period and 500 rows per call, ~1 call/s. Importer-reported, as several big exporters hide partners. Cached a week. |
 | Shipping lanes, chokepoints | Public GeoJSON (Natural Earth / CIA-derived lanes) + hand-curated chokepoints | No | Static. |
-| Live ships | AISStream.io WebSocket | Free key | Real-time positions; sampled to keep the globe readable. |
+| Country markets, currencies | Yahoo Finance chart endpoint: US-listed country funds, `XXX=X` pairs | No | One year of daily closes; 1D/5D/1M/YTD/1Y changes. |
+| US yields | U.S. Treasury daily par yield curve CSV | No | Current and previous year; cached 6 h. |
+| Calendar | Federal Reserve FOMC page, BEA schedule, Census indicator calendar (HTML) | No | BLS (CPI, jobs) blocks automated requests: not included. |
 | Undersea cables | TeleGeography Submarine Cable Map GeoJSON | No | Static. |
 | Migration | UN DESA bilateral migrant stock | No | Static. |
 
@@ -124,6 +126,8 @@ Opened with `Ctrl+K` or `/`, or by typing anywhere outside a text field. The syn
 GDP FRA                 France GDP history chart
 GDP FRA DEU ITA 2000-   Compare chart from 2000 onwards
 MAP BIRTHRATE           Colour the globe by birth rate
+MAP MARKETS 1M          Colour the globe by country stock markets (also FX, NEWS)
+OPEN YIELDS             Open the yield curve panel (also CALENDAR)
 FLOW OIL                Show the oil trade flow layer
 NEWS JPN                News filtered to Japan
 HIST EGY                Egypt history notes
@@ -163,6 +167,13 @@ POP                     Pop the focused panel out into its own window
 - Pen over the whole window (replaced the per-chart tools on statistics charts): D on/off, Shift+D erase, colours, widths, undo; per window, not saved. Stock charts keep KLineChart's tools
 - Workbench panel: metric A and optional B × countries × Line / Indexed / Stacked / Bar / Scatter (dot area by population, log X), copy data as CSV
 - Night edition: one palette swapped for CSS, charts, stock chart and globe; NIGHT / DAY commands and a top-bar toggle
+
+### Phase 5: Markets on the map: done
+- Live globe modes: country stock markets (via US-listed country funds), currencies vs USD, news attention, commodity export dependence
+- Commodity quotes: "Who depends on it" (UN Comtrade share of exports), Show on globe
+- Yield curve panel (Treasury): curve now / 1M / 1Y ago, 10Y−2Y and 10Y−3M spreads, inversion flag
+- Calendar panel: FOMC, BEA, Census releases, watchlist earnings
+- Dropped: live AIS ships (AISStream.io shuts down on 31 December 2026)
 
 ---
 

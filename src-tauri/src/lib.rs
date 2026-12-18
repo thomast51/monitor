@@ -1,5 +1,6 @@
 mod cache;
 mod flows;
+mod macro_data;
 mod markets;
 mod news;
 mod wiki;
@@ -69,6 +70,10 @@ pub fn run() {
             markets::market_profile,
             flows::flow_geo,
             flows::trade_flows,
+            flows::commodity_exporters,
+            markets::market_perf,
+            macro_data::treasury_yields,
+            macro_data::econ_calendar,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Monitor");

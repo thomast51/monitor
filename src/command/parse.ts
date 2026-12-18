@@ -16,6 +16,8 @@ import { LAYOUTS, type LayoutName } from "../workspace/dock";
 import { COMMODITY_ALIASES, TICKER_RE } from "../lib/markets";
 import { useStore } from "../state/store";
 import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
+import { PERIODS, type Period } from "../lib/worldMarkets";
+import type { GlobeMode } from "../state/store";
 
 export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
@@ -25,12 +27,20 @@ const PANEL_WORDS: Record<string, PanelKind> = {
   NEWS: "news", WIRE: "news", RANKING: "ranking", RANK: "ranking", TABLE: "ranking",
   WATCHLIST: "watchlist", WATCH: "watchlist", CHART: "chart", PRICE: "chart", QUOTE: "quote",
   FLOWS: "flows", WORKBENCH: "workbench", WB: "workbench", BUILDER: "workbench",
+  YIELDS: "yields", CURVE: "yields", RATES: "yields", CALENDAR: "calendar", CAL: "calendar",
 };
 
 /** Words after FLOWS that name a layer. */
 const LAYER_WORDS: Record<string, LayerKey> = {
   OIL: "oil", CRUDE: "oil", LNG: "lng", GAS: "lng", TRADE: "trade", CABLES: "cables", CABLE: "cables",
   LANES: "lanes", SHIPPING: "lanes", CHOKE: "choke", CHOKEPOINTS: "choke",
+};
+
+/** Words after MAP that switch the globe to a live mode. */
+const MODE_WORDS: Record<string, GlobeMode> = {
+  MARKETS: "markets", STOCKS: "markets", EQUITIES: "markets",
+  FX: "fx", CURRENCY: "fx", CURRENCIES: "fx",
+  NEWS: "news", ATTENTION: "news",
 };
 
 /** Words after CHOKE that name a chokepoint. */
@@ -54,6 +64,9 @@ export interface Parsed {
   layer?: LayerKey;
   /** Chokepoint id named after CHOKE. */
   chokepoint?: string;
+  /** Live globe mode named after MAP (MARKETS, FX, NEWS). */
+  globeMode?: GlobeMode;
+  period?: Period;
   unknown: string[];
 }
 
@@ -79,6 +92,8 @@ export function parse(input: string): Parsed {
     }
 
     if (prev === "FLOWS" && !p.layer && LAYER_WORDS[t]) { p.layer = LAYER_WORDS[t]; continue; }
+    if (prev === "MAP" && !p.globeMode && MODE_WORDS[t]) { p.globeMode = MODE_WORDS[t]; continue; }
+    if (p.globeMode && !p.period && (PERIODS as string[]).includes(t)) { p.period = t as Period; continue; }
     if (prev === "CHOKE" && !p.chokepoint) {
       const id = findChokepoint(t);
       if (id) { p.chokepoint = id; continue; }
@@ -150,6 +165,10 @@ export function describe(p: Parsed): string | null {
   }
   if (k.has("HIST")) return p.countries[0] ? `Notes and history of ${countryName(p.countries[0])}` : null;
   if (k.has("SEL")) return p.countries.length ? `Select ${who}` : null;
+  if (k.has("MAP") && p.globeMode)
+    return p.globeMode === "markets" ? `Colour the globe by stock market performance${p.period ? `, ${p.period}` : ""}`
+      : p.globeMode === "fx" ? `Colour the globe by currency moves against the dollar${p.period ? `, ${p.period}` : ""}`
+      : "Colour the globe by news attention";
   if (k.has("MAP")) return p.metric ? `Colour the globe by ${p.metric.label}` : null;
   if (k.has("LINE") || k.has("BAR")) return `${k.has("BAR") ? "Bar" : "Line"} chart${p.metric ? " of " + p.metric.label : ""}${who ? " for " + who : ""}`;
   if (p.metric && p.countries.length === 1) return `${p.metric.label} of ${who}${yrs}`;

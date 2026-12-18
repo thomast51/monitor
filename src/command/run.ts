@@ -82,6 +82,10 @@ export function run(p: Parsed) {
     if (cs.length === 1) s.flyTo(cs[0]);
     return;
   }
+  if (k.has("MAP") && p.globeMode) {
+    s.setGlobeMode(p.globeMode, { period: p.period });
+    return openPanel("globe");
+  }
   if (k.has("MAP")) return openPanel("globe");
 
   if (cs.length === 1) {

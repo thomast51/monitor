@@ -43,6 +43,10 @@ export const live = {
   hover: null as string | null,
   metric: undefined as Metric | undefined,
   total: 0,
+  /** Extra tooltip line per country (live modes). */
+  notes: new Map<string, string>(),
+  /** Extra action on a country click (markets mode charts the fund). */
+  onCountryClick: null as ((iso3: string) => void) | null,
 };
 
 // ---------- Flow layers ----------
@@ -221,6 +225,16 @@ export function angle(lat1: number, lng1: number, lat2: number, lng2: number) {
   return (Math.acos(Math.min(1, Math.max(-1, a))) * 180) / Math.PI;
 }
 
+const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+/** Tooltip value: signed percentages for diverging live modes. */
+function fmtTip(v: number) {
+  const m = live.metric;
+  if (m?.code.startsWith("@") && m.unit === "pct" && m.diverging) return `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`;
+  if (m?.code.startsWith("@") && m.unit === "count") return `${Math.round(v)} ${Math.round(v) === 1 ? "story" : "stories"}`;
+  return fmtValue(v, m?.unit);
+}
+
 export function refresh() {
   const g = engine?.globe;
   if (!g) return;
@@ -281,8 +295,9 @@ export function getEngine(): Engine {
       return `<div class="globe-tip">
         <div class="tip-name">${f.properties.name}</div>
         <div class="tip-metric">${live.metric?.label ?? ""}</div>
-        <div class="tip-value">${v ? fmtValue(v[1], live.metric?.unit) : "No data"}${v ? `<span> · ${v[0]}</span>` : ""}</div>
+        <div class="tip-value">${v ? fmtTip(v[1]) : "No data"}${v && v[0] ? `<span> · ${v[0]}</span>` : ""}</div>
         ${rank ? `<div class="tip-rank">Rank ${rank} of ${live.total}</div>` : ""}
+        ${iso && live.notes.get(iso) ? `<div class="tip-note">${escapeHtml(live.notes.get(iso)!)}</div>` : ""}
       </div>`;
     })
     .onPolygonHover((d: object | null) => {
@@ -294,6 +309,7 @@ export function getEngine(): Engine {
       const iso = (d as CountryFeature).properties.iso3;
       if (!iso) return;
       select(iso, ev.ctrlKey || ev.shiftKey || ev.metaKey ? "toggle" : "replace");
+      live.onCountryClick?.(iso);
     })
     .onGlobeClick(() => clearSelection());
   globe.pointOfView(HOME_VIEW);

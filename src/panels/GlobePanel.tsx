@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../state/store";
-import { useIndicator, useSize } from "../lib/hooks";
-import { latest } from "../lib/api";
+import { useSize } from "../lib/hooks";
+import { useGlobeData } from "../globe/modes";
+import { COMMODITY_HS, COUNTRY_ETF, PERIODS } from "../lib/worldMarkets";
+import { openPanel } from "../workspace/dock";
 import { BY_ISO, countryName } from "../lib/countries";
-import { METRICS, metricByCode } from "../lib/metrics";
+import { METRICS } from "../lib/metrics";
 import { makeScale, NO_DATA } from "../lib/color";
 import { fmtAxis } from "../lib/format";
 import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from "../globe/engine";
@@ -28,9 +30,13 @@ export function GlobePanel() {
   const metricCode = useStore((s) => s.metric);
   const selection = useStore((s) => s.selection);
   const flyTarget = useStore((s) => s.flyTarget);
-  const { setMetric, select, setSelection, clearSelection } = useStore.getState();
-  const metric = metricByCode(metricCode);
-  const { data, error, loading } = useIndicator(metricCode);
+  const { setMetric, select, setSelection, clearSelection, setGlobeMode } = useStore.getState();
+  const globeMode = useStore((s) => s.globeMode);
+  const marketPeriod = useStore((s) => s.marketPeriod);
+  const exposure = useStore((s) => s.exposure);
+  const gd = useGlobeData();
+  const { values, error, loading } = gd;
+  const metric = gd.metric;
 
   const [lasso, setLasso] = useState(false);
   const [altHeld, setAltHeld] = useState(false);
@@ -47,19 +53,12 @@ export function GlobePanel() {
   useEffect(() => subscribe(() => setBuilt(getEngine().built / getEngine().total)), []);
 
   // Latest value per country + colour scale.
-  const { values, ranks, scale } = useMemo(() => {
-    const values = new Map<string, [number, number]>();
-    if (data) {
-      for (const iso of BY_ISO.keys()) {
-        const l = latest(data.series[iso]);
-        if (l) values.set(iso, l);
-      }
-    }
+  const { ranks, scale } = useMemo(() => {
     const ordered = [...values.entries()].sort((a, b) => b[1][1] - a[1][1]);
     const ranks = new Map(ordered.map(([iso], i) => [iso, i + 1]));
     const scale = makeScale([...values.values()].map((v) => v[1]), metric?.diverging);
-    return { values, ranks, scale };
-  }, [data, metric?.diverging]);
+    return { ranks, scale };
+  }, [values, metric?.diverging]);
 
   // Borrow the shared globe while this panel is mounted.
   useEffect(() => (mountRef.current ? attach(mountRef.current) : undefined), []);
@@ -69,9 +68,25 @@ export function GlobePanel() {
   }, [size]);
 
   useEffect(() => {
-    Object.assign(live, { values, ranks, scale, selection, metric, total: values.size });
+    Object.assign(live, { values, ranks, scale, selection, metric, total: values.size, notes: gd.notes });
     refresh();
-  }, [values, ranks, scale, selection, metric]);
+  }, [values, ranks, scale, selection, metric, gd.notes]);
+
+  // In markets mode a click also charts the country's fund.
+  useEffect(() => {
+    live.onCountryClick =
+      globeMode === "markets"
+        ? (iso: string) => {
+            const sym = COUNTRY_ETF[iso];
+            if (!sym) return;
+            useStore.getState().setSymbol(sym);
+            openPanel("chart");
+          }
+        : null;
+    return () => {
+      live.onCountryClick = null;
+    };
+  }, [globeMode]);
 
   useEffect(() => {
     getEngine().globe.controls().autoRotate = spin;
@@ -149,7 +164,7 @@ export function GlobePanel() {
           compact
           label={
             loading
-              ? `Loading ${metric?.label ?? "data"} from the World Bank…`
+              ? `Loading ${metric?.label ?? "data"}…`
               : `Loading ${flowStatus.loading.join(", ")}…`
           }
         />
@@ -167,8 +182,22 @@ export function GlobePanel() {
       )}
 
       <div className="globe-head">
-        <div className="kicker">{metric?.group ?? "Indicator"}</div>
-        <select className="metric-select" value={metricCode} onChange={(e) => setMetric(e.target.value)}>
+        <div className="kicker">{globeMode === "metric" ? metric?.group ?? "Indicator" : "Live"}</div>
+        <select
+          className="metric-select"
+          value={globeMode === "metric" ? metricCode : "@" + globeMode}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v.startsWith("@")) setGlobeMode(v.slice(1) as "markets");
+            else setMetric(v);
+          }}
+        >
+          <optgroup label="Live">
+            <option value="@markets">Stock markets (country funds)</option>
+            <option value="@fx">Currencies vs US dollar</option>
+            <option value="@news">News attention</option>
+            <option value="@exposure">Exports of {COMMODITY_HS[exposure]?.label.toLowerCase() ?? exposure}</option>
+          </optgroup>
           {groups.map(([g, ms]) => (
             <optgroup key={g} label={g}>
               {ms.map((m) => (
@@ -181,12 +210,17 @@ export function GlobePanel() {
         </select>
         <div className="byline">
           {error && <span className="err">{error}</span>}
-          {data && !loading && (
-            <>
-              {values.size} countries · latest available year · World Bank, updated {data.updated}
-            </>
-          )}
+          {!loading && gd.byline}
         </div>
+        {(globeMode === "markets" || globeMode === "fx") && (
+          <div className="seg small globe-period">
+            {PERIODS.map((p) => (
+              <button key={p} className={marketPeriod === p ? "on" : ""} onClick={() => setGlobeMode(globeMode, { period: p })}>
+                {p}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="globe-tools">

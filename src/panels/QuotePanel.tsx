@@ -7,6 +7,7 @@ import { countryName, resolveCountry } from "../lib/countries";
 import { fmtAgo } from "../lib/format";
 import { openPanel } from "../workspace/dock";
 import { Loader } from "../components/Loader";
+import { CommodityExposure } from "./CommodityExposure";
 
 function RangeBar({ label, lo, hi, v }: { label: string; lo: number | null; hi: number | null; v: number | null }) {
   const pos = lo != null && hi != null && v != null && hi > lo ? ((v - lo) / (hi - lo)) * 100 : null;
@@ -178,6 +179,8 @@ export function QuotePanel() {
           )}
         </section>
       )}
+
+      <CommodityExposure symbol={symbol} />
 
       <section>
         <div className="section-title">Related news</div>
