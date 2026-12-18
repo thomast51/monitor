@@ -752,3 +752,4 @@ td.down { color: var(--vermilion); }
 /* ---------- Drag a country out of the globe ---------- */
 .drag-ghost { position: fixed; z-index: 9999; pointer-events: none; transform: translate(12px, 10px); padding: 5px 9px 4px; background: var(--paper); border: 1px solid var(--ink); border-left: 3px solid var(--vermilion); font: 600 16px var(--serif); color: var(--ink); box-shadow: 3px 3px 0 rgba(var(--ink-rgb), .18); }
 .drag-ghost span { display: block; font: 10px var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--graphite); }
+body.dragging-country, body.dragging-country * { cursor: grabbing !important; }

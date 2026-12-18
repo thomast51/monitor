@@ -30,7 +30,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
   - Click the ocean to clear the selection.
-  - Drag a country out of the globe panel and drop it anywhere: its Country panel opens there as a tab (the globe stays where it was). Let go back over the globe to cancel.
+  - Press and hold a country for a moment, then drag: its name follows the cursor and the globe stops turning. Drop it on any panel to open its Country panel there as a tab (dropped over the globe, it opens in its usual place). Esc cancels. A quick drag still spins the globe.
   - Zoom in for map detail: country names, then capitals (red squares) and big cities, region names and borders (states, provinces, départements) and rivers; closer still, smaller cities. Overlapping names are dropped. Hover a city's dot for its region and population. The detail (Natural Earth, public domain) downloads once on the first zoom-in, about 30 MB, then is cached for a month.
 - **⇱** in a panel's tab bar pops the panel out into its own window. Close that window to dock the panel back.
 - Layout presets are in the top bar: Desk, Markets, Flows, Wire, Analysis.
