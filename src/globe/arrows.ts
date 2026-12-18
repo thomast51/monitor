@@ -17,6 +17,8 @@ export interface ArrowArc {
 }
 
 interface Runner {
+  /** Index of the arc it belongs to (for hover focus). */
+  arc: number;
   curve: CubicBezierCurve3;
   mesh: Mesh;
   /** Fraction of the trip at time 0. */
@@ -32,6 +34,21 @@ const basis = new Matrix4();
 let group: Group | null = null;
 let runners: Runner[] = [];
 let raf = 0;
+/** Size factor from the camera's zoom (thinner when close). */
+let zoomScale = 1;
+/** Arc under the pointer: only its arrows and dot stay visible. */
+let focus: number | null = null;
+let marks: { arc: number; mesh: Mesh }[] = [];
+
+export function setArrowZoom(k: number) {
+  zoomScale = k;
+  for (const m of marks) m.mesh.scale.setScalar(k);
+}
+export function setArrowFocus(arc: number | null) {
+  focus = arc;
+  for (const r of runners) r.mesh.visible = focus == null || r.arc === focus;
+  for (const m of marks) m.mesh.visible = focus == null || m.arc === focus;
+}
 const geometries = new Map<number, ShapeGeometry>();
 const dots = new Map<number, CircleGeometry>();
 function dot(radius: number) {
@@ -123,6 +140,7 @@ function tick(now: number) {
     fwd.addScaledVector(up, -fwd.dot(up)).normalize();
     side.crossVectors(up, fwd);
     r.mesh.quaternion.setFromRotationMatrix(basis.makeBasis(fwd, side, up));
+    r.mesh.scale.setScalar(zoomScale);
   }
   raf = requestAnimationFrame(tick);
 }
@@ -136,7 +154,8 @@ export function setArrows(g: GlobeInstance, arcs: ArrowArc[]) {
   }
   group.clear();
   runners = [];
-  for (const a of arcs) {
+  marks = [];
+  for (const [ai, a] of arcs.entries()) {
     const curve = arcCurve(g, a);
     const length = curve.getLength();
     // Constant speed (about 14 globe units a second), a head every ~45 units.
@@ -149,12 +168,15 @@ export function setArrows(g: GlobeInstance, arcs: ArrowArc[]) {
     const mark = new Mesh(dot(0.5 + a.stroke * 0.9), material(a.color));
     mark.position.copy(end).multiplyScalar(1.0015);
     mark.lookAt(end.clone().multiplyScalar(2));
+    mark.scale.setScalar(zoomScale);
     group.add(mark);
+    marks.push({ arc: ai, mesh: mark });
     for (let i = 0; i < count; i++) {
       const mesh = new Mesh(geo, material(a.color));
       group.add(mesh);
-      runners.push({ curve, mesh, phase: seed + i / count, period });
+      runners.push({ arc: ai, curve, mesh, phase: seed + i / count, period });
     }
   }
+  setArrowFocus(null);
   if (runners.length && !raf) raf = requestAnimationFrame(tick);
 }

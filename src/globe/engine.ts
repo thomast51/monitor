@@ -13,7 +13,7 @@ import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type S
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
 import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
-import { clearAltitude, setArrows } from "./arrows";
+import { clearAltitude, setArrowFocus, setArrowZoom, setArrows } from "./arrows";
 import { applyDetailTheme, detailElement, detailLabels, setDetailLoaded, type DetailLabel } from "./detail";
 
 /** Degrees between cap fill points: higher is much cheaper to build. */
@@ -141,6 +141,7 @@ function arcAlpha(a: Arc) {
 function applyFlows() {
   const g = engine?.globe;
   if (!g) return;
+  hoverArc = null;
   g.arcsData(flowState.arcs);
   applyArrows();
   g.pathsData(flowState.paths);
@@ -174,6 +175,7 @@ function scheduleDetail(delay = 120) {
     const key = `${pov.lat.toFixed(2)},${pov.lng.toFixed(2)},${pov.altitude.toFixed(3)},${g.width()}x${g.height()}`;
     if (key === lastPov) return;
     lastPov = key;
+    updateArcZoom(pov.altitude);
     const close = pov.altitude < 1.2;
     if (close !== closeView) {
       closeView = close;
@@ -287,7 +289,20 @@ function guardCamera(globe: GlobeInstance) {
 }
 
 const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports";
-const arcStroke = (a: Arc) => (isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight);
+const baseStroke = (a: Arc) => (isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight);
+/** Lines keep about the same width on screen: thinner as the camera closes in. */
+let arcZoom = 1;
+const arcStroke = (a: Arc) => baseStroke(a) * arcZoom;
+/** Arc under the pointer; the others fade so it can be followed. */
+let hoverArc: Arc | null = null;
+function updateArcZoom(altitude: number) {
+  const k = Math.round(Math.min(1, Math.max(0.18, altitude / 2.1)) * 20) / 20;
+  if (k === arcZoom) return;
+  arcZoom = k;
+  setArrowZoom(k);
+  const g = engine?.globe;
+  if (g && flowState.arcs.length) g.arcStroke(g.arcStroke());
+}
 const altCache = new WeakMap<Arc, number>();
 function arcAltitude(a: Arc) {
   let alt = altCache.get(a);
@@ -310,7 +325,7 @@ function applyArrows() {
     g,
     flowState.arcs.filter(isTrade).map((a) => ({
       startLat: a.startLat, startLng: a.startLng, endLat: a.endLat, endLng: a.endLng,
-      alt: arcAltitude(a), stroke: arcStroke(a), color: FLOW[a.kind] ?? a.color,
+      alt: arcAltitude(a), stroke: baseStroke(a), color: FLOW[a.kind] ?? a.color,
     })),
   );
 }
@@ -325,6 +340,7 @@ function initFlowLayers(globe: GlobeInstance) {
       const a = d as Arc;
       const alpha = arcAlpha(a);
       const color = FLOW[a.kind] ?? a.color;
+      if (hoverArc && a !== hoverArc) return hexToRgba(color, 0.12);
       return isTrade(a) ? hexToRgba(color, 1) : [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
     })
     .arcStroke((d: object) => arcStroke(d as Arc))
@@ -340,6 +356,14 @@ function initFlowLayers(globe: GlobeInstance) {
     .arcDashAnimateTime((d: object) => (isTrade(d as Arc) ? 0 : 5200 - 2400 * (d as Arc).weight))
     .arcsTransitionDuration(0)
     .arcLabel((d: object) => `<div class="globe-tip">${(d as Arc).label}</div>`)
+    .onArcHover((d: object | null) => {
+      const a = (d as Arc | null) ?? null;
+      if (a === hoverArc) return;
+      hoverArc = a;
+      globe.arcColor(globe.arcColor());
+      const trade = flowState.arcs.filter(isTrade);
+      setArrowFocus(a && isTrade(a) ? trade.indexOf(a) : null);
+    })
     .pathPoints("points")
     .pathPointLat((p: unknown) => (p as [number, number])[1])
     .pathPointLng((p: unknown) => (p as [number, number])[0])
