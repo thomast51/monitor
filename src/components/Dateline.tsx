@@ -32,8 +32,8 @@ function Layouts() {
           key={l}
           className={current === l ? "on" : ""}
           onClick={() => {
-            applyLayout(l);
             markCurrent(l);
+            applyLayout(l);
           }}
         >
           {l}
@@ -80,7 +80,7 @@ function Layouts() {
             <p>
               {replacing
                 ? `Replaces "${replacing.name}" with the current arrangement.`
-                : "Saves the panels as they are now. Kept on this computer."}
+                : "Starts from the panels as they are now. Changes you make while on this view are saved into it. Kept on this computer."}
             </p>
           </div>,
           document.body,

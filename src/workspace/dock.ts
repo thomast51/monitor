@@ -58,9 +58,19 @@ function restoreSpot(kind: PanelKind): boolean {
   return true;
 }
 
+/** Called after every layout change (custom views save themselves). */
+const layoutListeners = new Set<() => void>();
+export function onDockLayout(f: () => void) {
+  layoutListeners.add(f);
+  return () => layoutListeners.delete(f);
+}
+
 export function attachDock(api: DockviewApi) {
   dock = api;
-  api.onDidLayoutChange(recordSpots);
+  api.onDidLayoutChange(() => {
+    recordSpots();
+    for (const f of layoutListeners) f();
+  });
   if (hot) hot.dock = api;
   if (import.meta.env.DEV) Object.assign(window, { __dock: api, __applyLayout: applyLayout });
 }

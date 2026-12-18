@@ -3,7 +3,7 @@
 // remembers between launches.
 import { useSyncExternalStore } from "react";
 import type { SerializedDockview } from "dockview-react";
-import { applySaved, snapshotLayout } from "./dock";
+import { applySaved, onDockLayout, snapshotLayout } from "./dock";
 
 export interface View {
   name: string;
@@ -51,11 +51,38 @@ export function saveView(name: string) {
 
 export function applyView(name: string): boolean {
   const v = findView(name);
-  if (!v || !applySaved(v.layout)) return false;
+  if (!v) return false;
+  // Set first: layout events fired while applying belong to this view.
+  const prev = current;
   current = v.name;
+  if (!applySaved(v.layout)) {
+    current = prev;
+    return false;
+  }
   for (const f of listeners) f();
   return true;
 }
+
+// While one of the user's views is current, every change to the dock
+// (panels opened, moved, closed, resized) is saved into it.
+let saveTimer: number | undefined;
+const stopAutosave = onDockLayout(() => {
+  if (!current || !findView(current)) return;
+  window.clearTimeout(saveTimer);
+  const name = current;
+  saveTimer = window.setTimeout(() => {
+    if (current !== name) return;
+    const layout = snapshotLayout();
+    if (!layout) return;
+    views = views.map((v) => (same(v.name, name) ? { name: v.name, layout } : v));
+    changed();
+  }, 300);
+});
+// A hot-reloaded copy of this module takes over; the old one stops saving.
+import.meta.hot?.dispose(() => {
+  stopAutosave();
+  window.clearTimeout(saveTimer);
+});
 
 export function deleteView(name: string) {
   views = views.filter((v) => !same(v.name, name));
@@ -63,8 +90,10 @@ export function deleteView(name: string) {
   changed();
 }
 
-/** Called when a preset layout is applied. */
+/** Called just before a preset layout is applied (so its changes are not
+ *  saved into the view being left). */
 export function markCurrent(name: string | null) {
+  window.clearTimeout(saveTimer);
   current = name;
   for (const f of listeners) f();
 }

@@ -58,8 +58,8 @@ export function run(p: Parsed) {
   if (k.has("LAYOUT")) {
     if (p.view) return void applyView(p.view);
     if (p.layout) {
-      applyLayout(p.layout);
       markCurrent(p.layout);
+      applyLayout(p.layout);
     }
     return;
   }
