@@ -6,11 +6,11 @@ import type { Unit } from "./metrics";
 export type RegionMetric = "gdp" | "gdp_pc" | "pop" | "unemp" | "life" | "agri" | "industry" | "services";
 export type RegionLevel = "TL2" | "TL3";
 
-export const REGION_METRICS: { key: RegionMetric; label: string; unit: Unit; additive: boolean; note?: string }[] = [
+export const REGION_METRICS: { key: RegionMetric; label: string; unit: Unit; additive: boolean; note?: string; worse?: "high" }[] = [
   { key: "gdp", label: "GDP", unit: "usd", additive: true, note: "US dollars at purchasing power parity" },
   { key: "gdp_pc", label: "GDP per person", unit: "usd", additive: false, note: "US dollars at purchasing power parity" },
   { key: "pop", label: "Population", unit: "count", additive: true },
-  { key: "unemp", label: "Unemployment rate", unit: "pct", additive: false },
+  { key: "unemp", label: "Unemployment rate", unit: "pct", additive: false, worse: "high" },
   { key: "life", label: "Life expectancy", unit: "years", additive: false },
   { key: "agri", label: "Agriculture, % of output", unit: "pct", additive: false },
   { key: "industry", label: "Industry, % of output", unit: "pct", additive: false, note: "Industry and construction (DOSE: manufacturing)" },

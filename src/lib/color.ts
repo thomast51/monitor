@@ -5,7 +5,7 @@ export type Theme = "day" | "night";
 interface Palette {
   ink: string; paper: string; paper2: string; graphite: string; rule: string; vermilion: string; up: string;
   noData: string; ocean: string; stroke: string; side: string;
-  seq: string[]; div: string[]; series: string[];
+  seq: string[]; bad: string[]; div: string[]; series: string[];
   flow: { oil: string; lng: string; exports: string; imports: string; cable: string; lane: string };
 }
 
@@ -15,6 +15,8 @@ const DAY: Palette = {
   noData: "#DCD3C1", ocean: "#D6DDD8", stroke: "rgba(22,21,19,0.55)", side: "#8E877A",
   /** Light → dark, paper to ink-teal. */
   seq: ["#EAE0C8", "#D2D5BA", "#AFC3AC", "#83AA9E", "#598B89", "#356A71", "#1C4752"],
+  /** Light → deep red, for metrics where more is worse (inflation, debt…). */
+  bad: ["#F0E4CC", "#EBCBA9", "#E2A785", "#D47F63", "#BE5644", "#9A3229", "#6A1A17"],
   /** Vermilion (negative) ↔ teal (positive), paper in the middle. */
   div: ["#9E2E1B", "#C7624A", "#E3A88C", "#EFE5D2", "#A2C3B6", "#5B8F8C", "#1C4752"],
   /** Categorical series colours for comparisons (ink-first, editorial). */
@@ -28,6 +30,7 @@ const NIGHT: Palette = {
   vermilion: "#E0583E", up: "#5FA37F",
   noData: "#2E2B27", ocean: "#1C2629", stroke: "rgba(236,228,211,0.35)", side: "#3A3630",
   seq: ["#2B2F2A", "#2F4A45", "#3B6560", "#4F837A", "#6FA393", "#9DC3AE", "#D6E6CF"],
+  bad: ["#2E2A26", "#4A2D27", "#6A332B", "#8D3D30", "#B44A36", "#DA6347", "#F59A78"],
   div: ["#E0583E", "#B4553F", "#7A4434", "#38342E", "#3C6461", "#5B938C", "#9FD0C2"],
   series: ["#ECE4D3", "#E0583E", "#5BA3B3", "#D9A441", "#A88BC0", "#93B062", "#A9A193", "#D08A5F"],
   flow: { oil: "#D9A441", lng: "#6CB2D6", exports: "#FF6B3D", imports: "#38B6FF", cable: "#5BA3B3", lane: "236,228,211" },
@@ -46,6 +49,7 @@ export let OCEAN = DAY.ocean;
 export let STROKE = DAY.stroke;
 export let SIDE = DAY.side;
 export let SEQ = DAY.seq;
+export let SEQ_BAD = DAY.bad;
 export let DIV = DAY.div;
 export let SERIES = DAY.series;
 /** Mutated in place, so it can be re-exported (flows.ts). */
@@ -57,7 +61,7 @@ export function applyPalette(theme: Theme) {
   THEME = theme;
   INK = p.ink; PAPER = p.paper; PAPER_2 = p.paper2; GRAPHITE = p.graphite; RULE = p.rule;
   VERMILION = p.vermilion; UP = p.up; NO_DATA = p.noData; OCEAN = p.ocean; STROKE = p.stroke; SIDE = p.side;
-  SEQ = p.seq; DIV = p.div; SERIES = p.series;
+  SEQ = p.seq; SEQ_BAD = p.bad; DIV = p.div; SERIES = p.series;
   Object.assign(FLOW, p.flow);
   document.documentElement.dataset.theme = theme;
 }
@@ -82,19 +86,29 @@ function quantile(sorted: number[], q: number) {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 
-export function makeScale(values: number[], diverging = false): Scale {
+/** How a metric is coloured: neutral ramp, centred on zero, or red where
+ *  higher is worse. `true` means "div" (older call sites). */
+export type ScaleKind = "seq" | "div" | "bad";
+
+export function scaleKind(m: { diverging?: boolean; worse?: "high" } | undefined | null): ScaleKind {
+  return m?.worse === "high" ? "bad" : m?.diverging ? "div" : "seq";
+}
+
+export function makeScale(values: number[], kind: ScaleKind | boolean = "seq"): Scale {
+  const k: ScaleKind = kind === true ? "div" : kind === false ? "seq" : kind;
   const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-  if (!diverging) {
-    const n = SEQ.length;
+  if (k !== "div") {
+    const ramp = k === "bad" ? SEQ_BAD : SEQ;
+    const n = ramp.length;
     const breaks = Array.from({ length: n - 1 }, (_, i) => quantile(sorted, (i + 1) / n));
     return {
-      ramp: SEQ,
+      ramp,
       breaks,
       color: (v) => {
         if (v == null || !Number.isFinite(v)) return NO_DATA;
         let i = 0;
         while (i < breaks.length && v > breaks[i]) i++;
-        return SEQ[i];
+        return ramp[i];
       },
     };
   }

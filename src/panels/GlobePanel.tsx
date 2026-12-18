@@ -6,7 +6,7 @@ import { COMMODITY_HS, COUNTRY_ETF, PERIODS } from "../lib/worldMarkets";
 import { openPanel } from "../workspace/dock";
 import { BY_ISO, countryName } from "../lib/countries";
 import { METRICS } from "../lib/metrics";
-import { makeScale, NO_DATA } from "../lib/color";
+import { makeScale, NO_DATA, scaleKind } from "../lib/color";
 import { fmtAxis } from "../lib/format";
 import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from "../globe/engine";
 import { Loader } from "../components/Loader";
@@ -65,9 +65,9 @@ export function GlobePanel() {
   const { ranks, scale } = useMemo(() => {
     const ordered = [...values.entries()].sort((a, b) => b[1][1] - a[1][1]);
     const ranks = new Map(ordered.map(([iso], i) => [iso, i + 1]));
-    const scale = makeScale([...values.values()].map((v) => v[1]), metric?.diverging);
+    const scale = makeScale([...values.values()].map((v) => v[1]), scaleKind(metric));
     return { ranks, scale };
-  }, [values, metric?.diverging]);
+  }, [values, metric]);
 
   // Borrow the shared globe while this panel is mounted.
   useEffect(() => (mountRef.current ? attach(mountRef.current) : undefined), []);
@@ -302,7 +302,7 @@ export function GlobePanel() {
             <span>n/a</span>
           </div>
         </div>
-        <div className="legend-note">{metric?.diverging ? "Classes centred on zero" : "Seven quantile classes"}</div>
+        <div className="legend-note">{metric?.worse === "high" ? "Seven quantile classes · deeper red is worse" : metric?.diverging ? "Classes centred on zero" : "Seven quantile classes"}</div>
       </div>
     </div>
   );

@@ -81,7 +81,7 @@ export function RegionsPanel() {
 
   const treemap = useMemo((): EChartsOption | null => {
     if (!metric.additive || !ranked.length || !v.national) return null;
-    const scale = C.makeScale(ranked.map((r) => r.value!));
+    const scale = C.makeScale(ranked.map((r) => r.value!), C.scaleKind(metric));
     return {
       tooltip: { formatter: (p) => { const d = (p as unknown as { data: { name: string; value: number } }).data; return `<b>${d.name}</b><br/>${fmtValue(d.value, metric.unit)} · ${((d.value / v.national!) * 100).toFixed(1)}%`; } },
       series: [{

@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useStore } from "../state/store";
 import { useRegionView } from "../lib/regionHooks";
 import { levelLabel, regionMetric } from "../lib/regions";
-import { makeScale, NO_DATA } from "../lib/color";
+import { makeScale, NO_DATA, scaleKind } from "../lib/color";
 import { countryName } from "../lib/countries";
 import { fmtAxis, fmtValue } from "../lib/format";
 import { setRegionLayer, type RegionFeature } from "./engine";
@@ -34,8 +34,8 @@ export function RegionOverlay() {
 
   const byCode = useMemo(() => new Map(v.regions.map((r) => [r.row.code, r])), [v.regions]);
   const scale = useMemo(
-    () => makeScale(v.regions.map((r) => r.value).filter((x): x is number => x != null)),
-    [v.regions],
+    () => makeScale(v.regions.map((r) => r.value).filter((x): x is number => x != null), scaleKind(metric)),
+    [v.regions, metric],
   );
 
   useEffect(() => {

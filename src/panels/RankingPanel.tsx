@@ -5,7 +5,7 @@ import { latest } from "../lib/api";
 import { BY_ISO, countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
 import { fmtValue } from "../lib/format";
-import { makeScale } from "../lib/color";
+import { makeScale, scaleKind } from "../lib/color";
 import { Loader } from "../components/Loader";
 
 export function RankingPanel() {
@@ -27,7 +27,7 @@ export function RankingPanel() {
     return out.sort((a, b) => b.value - a.value);
   }, [data]);
 
-  const scale = useMemo(() => makeScale(rows.map((r) => r.value), metric?.diverging), [rows, metric?.diverging]);
+  const scale = useMemo(() => makeScale(rows.map((r) => r.value), scaleKind(metric)), [rows, metric]);
   const max = Math.max(...rows.map((r) => Math.abs(r.value)), 1);
   const f = filter.trim().toLowerCase();
   const shown = rows
