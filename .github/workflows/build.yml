@@ -1,0 +1,85 @@
+# Builds the desktop app on every push to main and publishes the installers
+# as a single rolling "latest" pre-release (replaced on each push):
+#   Windows: .exe (NSIS installer) and .msi
+#   macOS:   .dmg (universal: Apple Silicon and Intel)
+# Pushing a tag such as v0.2.0 also makes a normal, permanent release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# One build at a time per branch/tag; a newer push cancels the older run.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # create releases and upload installers
+
+jobs:
+  release:
+    name: Prepare release
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.create.outputs.id }}
+    steps:
+      - id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            gh release create "$TAG" --repo "$REPO" --title "Monitor $TAG" --notes "Monitor $TAG" --draft=false
+          else
+            TAG=latest
+            # Replace the previous rolling build.
+            gh release delete "$TAG" --repo "$REPO" --cleanup-tag --yes || true
+            gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
+              --title "Monitor (latest build)" \
+              --notes "Built from ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC'). Windows: the .exe (or .msi). macOS: the .dmg."
+          fi
+          echo "id=$(gh release view "$TAG" --repo "$REPO" --json databaseId -q .databaseId)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            args: ""
+          - name: macOS
+            os: macos-latest
+            args: "--target universal-apple-darwin"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # Both Mac architectures, for the universal build.
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          releaseId: ${{ needs.release.outputs.id }}
+          args: ${{ matrix.args }}

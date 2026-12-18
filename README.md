@@ -10,6 +10,10 @@ npm run tauri dev    # dev mode, with hot reload
 npm run tauri build  # standalone .exe / installer in src-tauri/target/release/bundle
 ```
 
+## Builds (GitHub Actions)
+
+Every push to `main` builds Windows and macOS installers (`.github/workflows/build.yml`) and puts them in the **latest** pre-release on the repository's Releases page, replacing the previous build: the `.exe` (or `.msi`) for Windows, the universal `.dmg` for macOS. Pushing a tag such as `v0.2.0` also makes a permanent release. The apps are not code-signed: Windows SmartScreen asks to confirm ("More info" → "Run anyway"); on macOS, if the app "is damaged", run `xattr -cr /Applications/Monitor.app` once.
+
 ## Use
 
 - **Ctrl+K** (or `/`): command bar. Examples:
