@@ -832,7 +832,7 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 
 /* Country panel: the flag (Wikipedia's lead image) beside the name */
 .country-title { display: flex; align-items: center; gap: 12px; }
-.country-flag { height: 2em; width: auto; max-width: 5em; margin: 0 48px 0 auto; object-fit: contain; border: 1px solid rgba(var(--ink-rgb), .35); flex: none; }
+.country-flag { height: 2em; width: auto; max-width: 5em; margin-left: 36px; object-fit: contain; border: 1px solid rgba(var(--ink-rgb), .35); flex: none; }
 
 /* ---------- Top bar on smaller screens (laptops, scaled displays) ----------
    Least useful items go first; the layouts strip shrinks and scrolls
