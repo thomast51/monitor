@@ -72,7 +72,8 @@ export function useCountryDragOut(wrap: RefObject<HTMLElement | null>) {
         const wasGrabbed = grabbed;
         finish();
         if (!wasGrabbed) return;
-        ev.stopPropagation();
+        // No stopPropagation: the orbit controls must see the release, or
+        // they keep thinking the button is down.
         const s = useStore.getState();
         if (!s.selection.includes(iso3)) s.setSelection([iso3]);
         s.setFocus(iso3);

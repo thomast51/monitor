@@ -262,9 +262,26 @@ function guardCamera(globe: GlobeInstance) {
     return;
   }
   console.warn("[globe] camera was invalid, restored", JSON.stringify(lastGood));
-  const c = globe.controls() as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void };
+  // Reset the controls' own state too: their speeds and pending motion are
+  // derived from the camera and stay NaN otherwise, breaking it again.
+  type V = { set: (...a: number[]) => void };
+  const c = globe.controls() as unknown as Record<string, unknown> & {
+    target: V; update: () => void; state: number; rotateSpeed: number; zoomSpeed: number;
+  };
   c.target.set(0, 0, 0);
+  for (const k of ["_sphericalDelta", "_panOffset", "_rotateDelta", "_rotateStart", "_rotateEnd", "_dollyDirection", "_lastPosition", "_lastTargetPosition"]) {
+    const v = c[k] as V | undefined;
+    v?.set(0, 0, 0);
+  }
+  const q = c._lastQuaternion as V | undefined;
+  q?.set(0, 0, 0, 1);
+  c._scale = 1;
+  c._performCursorZoom = false;
+  c.state = -1;
+  c.rotateSpeed = lastGood.altitude * 0.3;
+  c.zoomSpeed = Math.sqrt(lastGood.altitude) * 0.5;
   globe.camera().position.set(0, 0, 300);
+  globe.camera().quaternion.set(0, 0, 0, 1);
   globe.pointOfView(lastGood, 0);
   c.update();
 }
@@ -481,6 +498,9 @@ export function getEngine(): Engine {
   rejectBadViews(globe);
   const c = globe.controls();
   c.autoRotateSpeed = 0.35;
+  // Zoom toward the globe's centre, not the cursor: cursor zoom moves the
+  // camera off-axis and can leave it at an invalid (NaN) position.
+  (c as unknown as { zoomToCursor: boolean }).zoomToCursor = false;
   c.enableDamping = true;
   initFlowLayers(globe);
   setDetailLoaded(refreshDetail);
