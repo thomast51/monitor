@@ -7,16 +7,21 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@tauri-apps/api/core";
 import { PANELS, isPanelKind, type PanelKind } from "./panels";
 
-let dock: DockviewApi | null = null;
+// Kept across dev hot reloads: a reloaded copy of this module must still
+// drive the dock the workspace attached (otherwise layout buttons go dead).
+const hot = import.meta.hot?.data as { dock?: DockviewApi | null; poppedOut?: Map<PanelKind, string> } | undefined;
+let dock: DockviewApi | null = hot?.dock ?? null;
 const POPIN_EVT = "monitor://popin";
 /** Panels currently living in their own window. */
-const poppedOut = new Map<PanelKind, string>();
+const poppedOut: Map<PanelKind, string> = hot?.poppedOut ?? new Map();
+if (hot) hot.poppedOut = poppedOut;
 
 export const LAYOUTS = ["desk", "markets", "flows", "wire", "analysis"] as const;
 export type LayoutName = (typeof LAYOUTS)[number];
 
 export function attachDock(api: DockviewApi) {
   dock = api;
+  if (hot) hot.dock = api;
   if (import.meta.env.DEV) Object.assign(window, { __dock: api, __applyLayout: applyLayout });
 }
 
