@@ -155,12 +155,12 @@ export const ALL_ISO = [...BY_ISO.keys()].sort((a, b) => countryName(a).localeCo
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
 
 /** Resolves one command-bar token to a country, if unambiguous. */
-export function resolveCountry(token: string): string | null {
+export function resolveCountry(token: string, allowIso2 = true): string | null {
   const t = norm(token.trim());
   if (!t) return null;
   if (t.length === 3 && BY_ISO.has(t)) return t;
   if (ALIASES[t]) return ALIASES[t];
-  if (t.length === 2) {
+  if (t.length === 2 && allowIso2) {
     const a3 = isoCountries.alpha2ToAlpha3(t);
     if (a3 && BY_ISO.has(a3)) return a3;
   }

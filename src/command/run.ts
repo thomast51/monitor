@@ -7,6 +7,18 @@ export function run(p: Parsed) {
   const k = new Set(p.keywords);
   const cs = p.countries;
 
+  if (k.has("FAV")) {
+    if (!p.ticker) return;
+    s.addFavourite(p.ticker);
+    s.setSymbol(p.ticker);
+    return openPanel("watchlist");
+  }
+  if (k.has("UNFAV")) return p.ticker && s.removeFavourite(p.ticker);
+  if (p.ticker && !p.metric && !cs.length && !k.has("NEWS")) {
+    s.setSymbol(p.ticker);
+    openPanel("quote");
+    return openPanel("chart");
+  }
   if (k.has("CLEAR")) return s.clearSelection();
   if (k.has("LAYOUT")) return p.layout && applyLayout(p.layout);
   if (k.has("OPEN")) return p.panel && openPanel(p.panel);

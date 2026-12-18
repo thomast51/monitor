@@ -5,17 +5,22 @@
 //   HIST EGY              country notes
 //   SEL G7 / CLEAR        selection
 //   OPEN WIRE / LAYOUT DESK / POP
+//   AAPL / $MAR / GOLD    instrument → chart + quote ($ forces a ticker)
+//   FAV NVDA / UNFAV NVDA watchlist
 import { GROUPS, countryName, resolveCountry, searchCountries } from "../lib/countries";
 import { METRICS, findMetric, type Metric } from "../lib/metrics";
 import { PANELS, type PanelKind } from "../workspace/panels";
 import { LAYOUTS, type LayoutName } from "../workspace/dock";
+import { COMMODITY_ALIASES, TICKER_RE } from "../lib/markets";
+import { useStore } from "../state/store";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
-  GLOBE: "globe", MAP: "globe", COUNTRY: "country", COMPARE: "compare", CHART: "compare",
+  GLOBE: "globe", MAP: "globe", COUNTRY: "country", COMPARE: "compare",
   NEWS: "news", WIRE: "news", RANKING: "ranking", RANK: "ranking", TABLE: "ranking",
+  WATCHLIST: "watchlist", WATCH: "watchlist", CHART: "chart", PRICE: "chart", QUOTE: "quote",
 };
 
 export interface Parsed {
@@ -26,6 +31,8 @@ export interface Parsed {
   range?: [number | null, number | null];
   panel?: PanelKind;
   layout?: LayoutName;
+  /** Market instrument (Yahoo symbol). */
+  ticker?: string;
   unknown: string[];
 }
 
@@ -50,6 +57,11 @@ export function parse(input: string): Parsed {
       continue;
     }
 
+    // $ forces a ticker; watchlist symbols and commodity words are tickers too.
+    if (raw.startsWith("$") && raw.length > 1) { p.ticker = raw.slice(1).toUpperCase(); continue; }
+    if (!p.ticker && useStore.getState().watchlist.some((w) => w.symbol === t)) { p.ticker = t; continue; }
+    if (!p.ticker && COMMODITY_ALIASES[t]) { p.ticker = COMMODITY_ALIASES[t]; continue; }
+
     // Multi-word country names first ("south korea", "united states").
     let matched = false;
     for (let j = Math.min(tokens.length, i + 4); j > i + 1; j--) {
@@ -72,8 +84,10 @@ export function parse(input: string): Parsed {
     if (GROUPS[t]) { p.groups.push(t); p.countries.push(...GROUPS[t].members); continue; }
     const range = parseRange(t);
     if (range) { p.range = range; continue; }
-    const iso = resolveCountry(raw);
+    // No ISO2 codes here: they collide with tickers (BA, GE, KO, MA…).
+    const iso = resolveCountry(raw, false);
     if (iso) { p.countries.push(iso); continue; }
+    if (!p.ticker && TICKER_RE.test(t)) { p.ticker = t; continue; }
     p.unknown.push(raw);
   }
   p.countries = [...new Set(p.countries)];
@@ -89,6 +103,9 @@ export function describe(p: Parsed): string | null {
     : p.countries.slice(0, 4).map((c) => countryName(c)).join(", ") + (p.countries.length > 4 ? ` +${p.countries.length - 4}` : "");
   const yrs = p.range ? ` · ${p.range[0] ?? ""}–${p.range[1] ?? "now"}` : "";
 
+  if (k.has("FAV")) return p.ticker ? `Add ${p.ticker} to the watchlist` : null;
+  if (k.has("UNFAV")) return p.ticker ? `Remove ${p.ticker} from the watchlist` : null;
+  if (p.ticker && !p.metric && !p.countries.length && !k.has("NEWS")) return `${p.ticker}: chart and quote`;
   if (k.has("CLEAR")) return "Clear the selection";
   if (k.has("LAYOUT")) return p.layout ? `Switch to the ${p.layout} layout` : null;
   if (k.has("OPEN")) return p.panel ? `Open the ${PANELS[p.panel].title} panel` : null;
@@ -139,6 +156,10 @@ export function complete(input: string): Completion[] {
   }
   for (const [g, def] of Object.entries(GROUPS)) if (g.startsWith(last)) out.push({ insert: g, label: g, hint: def.label });
   for (const iso of searchCountries(last, 6)) out.push({ insert: iso, label: iso, hint: countryName(iso) });
+  for (const w of useStore.getState().watchlist)
+    if (w.symbol.startsWith(last)) out.push({ insert: w.symbol, label: w.symbol, hint: w.label });
+  for (const [word, sym] of Object.entries(COMMODITY_ALIASES))
+    if (word.startsWith(last)) out.push({ insert: word, label: word, hint: sym });
   const seen = new Set<string>();
   return out.filter((c) => !seen.has(c.insert) && seen.add(c.insert)).slice(0, 10);
 }

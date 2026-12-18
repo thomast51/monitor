@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
 import { complete, describe, parse } from "./parse";
 import { run } from "./run";
+import { markets, type SearchHit } from "../lib/api";
+import { useStore } from "../state/store";
+import { openPanel } from "../workspace/dock";
 
 const EXAMPLES: [string, string][] = [
   ["GDP FRA DEU ITA 2000-", "Compare GDP since 2000"],
@@ -13,6 +16,10 @@ const EXAMPLES: [string, string][] = [
   ["INFL BRICS BAR", "Inflation across BRICS, bar chart"],
   ["LAYOUT WIRE", "News-first layout"],
   ["POP", "Pop the active panel into a window"],
+  ["NVDA", "Nvidia: chart and quote"],
+  ["GOLD", "Gold futures"],
+  ["FAV TSM", "Add TSMC to the watchlist"],
+  ["LAYOUT MARKETS", "Trading layout"],
 ];
 
 export function CommandBar() {
@@ -43,6 +50,25 @@ export function CommandBar() {
   const parsed = useMemo(() => parse(value), [value]);
   const action = useMemo(() => (value.trim() ? describe(parsed) : null), [parsed, value]);
   const completions = useMemo(() => complete(value), [value]);
+
+  // Live security search on the word being typed (Yahoo), shown below completions.
+  const [secHits, setSecHits] = useState<SearchHit[]>([]);
+  useEffect(() => {
+    const last = value.trimEnd().split(/\s+/).pop() ?? "";
+    if (/\s$/.test(value) || last.replace("$", "").length < 2) return setSecHits([]);
+    const id = window.setTimeout(() => {
+      markets.search(last.replace("$", "")).then((r) => setSecHits(r.quotes.slice(0, 5)), () => setSecHits([]));
+    }, 220);
+    return () => window.clearTimeout(id);
+  }, [value]);
+
+  const openSecurity = (h: SearchHit) => {
+    useStore.getState().setSymbol(h.symbol);
+    openPanel("quote");
+    openPanel("chart");
+    setValue("");
+    setOpen(false);
+  };
 
   const applyCompletion = (insert: string) => {
     const parts = value.trimEnd().split(/\s+/);
@@ -103,6 +129,18 @@ export function CommandBar() {
               <Command.Item key={c.insert} value={"c-" + c.insert} onSelect={() => applyCompletion(c.insert)}>
                 <span className="cmdk-token">{c.label}</span>
                 <span className="cmdk-hint">{c.hint}</span>
+              </Command.Item>
+            ))}
+          </Command.Group>
+        )}
+        {secHits.length > 0 && (
+          <Command.Group heading="Securities">
+            {secHits.map((h) => (
+              <Command.Item key={h.symbol} value={"s-" + h.symbol} onSelect={() => openSecurity(h)}>
+                <span className="cmdk-token">{h.symbol}</span>
+                <span className="cmdk-hint">
+                  {h.name} · {h.kind} · {h.exchange}
+                </span>
               </Command.Item>
             ))}
           </Command.Group>

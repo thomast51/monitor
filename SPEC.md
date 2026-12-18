@@ -103,8 +103,8 @@ Tauri 2
 | History notes | Wikipedia REST + action API | No | Summary plus the "History" section. |
 | World news | GDELT DOC 2.0 API | No | Updated every 15 min, filterable by country and theme. |
 | News headlines | RSS: BBC World, Al Jazeera, NPR, Guardian, CNBC, MarketWatch, Yahoo Finance | No | Tagged with countries by matching names and demonyms. |
-| Quotes and candles | Yahoo Finance chart endpoint (unofficial) | No | Delayed, US stocks, ETFs and futures (CL=F, GC=F…). Fallback: Stooq CSV. |
-| Fundamentals, earnings, company news | Finnhub free tier | Free key | 60 requests/min. |
+| Quotes and candles | Yahoo Finance chart endpoint (unofficial) | No | Delayed, US stocks, ETFs and futures (CL=F, GC=F…). |
+| Fundamentals, earnings, company news | Yahoo Finance quoteSummary + search (unofficial; needs a session cookie and crumb, handled in Rust) | No | Finnhub (free key) remains a fallback if Yahoo blocks it. |
 | Oil and gas trade | Energy Institute Statistical Review, EIA | No (EIA: free key) | Yearly bilateral flows, bundled as static data. |
 | Goods trade | UN Comtrade public API / CEPII BACI | No | Bilateral trade by product. |
 | Shipping lanes, chokepoints | Public GeoJSON (Natural Earth / CIA-derived lanes) + hand-curated chokepoints | No | Static. |
@@ -138,7 +138,7 @@ POP                     Pop the focused panel out into its own window
 
 ## 6. Roadmap
 
-### Phase 1: MVP (globe, dockable panels, news)
+### Phase 1: MVP (globe, dockable panels, news): done
 - Tauri shell, design system (tokens, fonts, chart theme)
 - dockview workspace; panels can pop out as OS windows; preset layouts
 - Command bar (country and metric commands)
@@ -148,7 +148,7 @@ POP                     Pop the focused panel out into its own window
 - Compare panel: multiple countries on one chart (line / bar)
 - News panel: GDELT + RSS, filtered by selection
 
-### Phase 2: Markets
+### Phase 2: Markets: done (company "key markets" exposure limited to HQ country; no free source for revenue by geography)
 - Watchlist (favourites, in memory only)
 - Price chart panel with KLineChart drawing tools
 - Quote panel: price, fundamentals, earnings, company news

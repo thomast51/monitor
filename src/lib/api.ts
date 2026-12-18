@@ -94,3 +94,76 @@ export function loadIndicator(code: string, priority: Priority = "high"): Promis
 export function latest(series: [number, number][] | undefined): [number, number] | null {
   return series && series.length ? series[series.length - 1] : null;
 }
+
+// ---------- Markets (Yahoo Finance via the Rust core) ----------
+
+export interface Candle { t: number; o: number; h: number; l: number; c: number; v: number }
+
+export interface QuoteMeta {
+  symbol: string;
+  name: string;
+  currency: string;
+  exchange: string;
+  instrument: string;
+  price: number | null;
+  previous_close: number | null;
+  day_high: number | null;
+  day_low: number | null;
+  volume: number | null;
+  high_52w: number | null;
+  low_52w: number | null;
+  time: number;
+  timezone: string;
+}
+
+export interface ChartData { meta: QuoteMeta; candles: Candle[] }
+
+export interface WatchQuote { symbol: string; meta: QuoteMeta | null; spark: number[]; error: string | null }
+
+export interface SearchHit { symbol: string; name: string; kind: string; exchange: string }
+export interface MarketNews { title: string; url: string; publisher: string; published: number }
+export interface SearchResult { quotes: SearchHit[]; news: MarketNews[] }
+
+export interface Profile {
+  symbol: string;
+  name: string;
+  kind: string;
+  sector: string;
+  industry: string;
+  country: string;
+  city: string;
+  website: string;
+  employees: number | null;
+  summary: string;
+  market_cap: number | null;
+  trailing_pe: number | null;
+  forward_pe: number | null;
+  eps: number | null;
+  dividend_yield: number | null;
+  beta: number | null;
+  avg_volume: number | null;
+  profit_margin: number | null;
+  revenue_growth: number | null;
+  revenue: number | null;
+  target_mean: number | null;
+  recommendation: string;
+  analysts: number | null;
+  earnings: number[];
+  ex_dividend: number | null;
+  expense_ratio: number | null;
+  total_assets: number | null;
+}
+
+export const markets = {
+  chart: (symbol: string, range: string, interval: string) =>
+    invoke<ChartData>("market_chart", { symbol, range, interval }),
+  quotes: (symbols: string[]) => invoke<WatchQuote[]>("market_quotes", { symbols }),
+  search: (query: string, newsCount = 0) => invoke<SearchResult>("market_search", { query, newsCount }),
+  profile: (symbol: string) => invoke<Profile>("market_profile", { symbol }),
+};
+
+export function changeOf(m: QuoteMeta | null | undefined): { abs: number; pct: number } | null {
+  if (!m || m.price == null || !m.previous_close) return null;
+  const abs = m.price - m.previous_close;
+  return { abs, pct: (abs / m.previous_close) * 100 };
+}

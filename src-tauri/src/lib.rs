@@ -1,4 +1,5 @@
 mod cache;
+mod markets;
 mod news;
 mod wiki;
 mod worldbank;
@@ -14,6 +15,8 @@ pub struct AppState {
     pub gdelt_last: Mutex<Option<Instant>>,
     /// Serialises World Bank requests (its firewall blocks bursts).
     pub wb_gate: Mutex<Option<Instant>>,
+    /// Yahoo Finance session token for quoteSummary.
+    pub yahoo_crumb: Mutex<Option<String>>,
 }
 
 /// Prints frontend errors in the terminal running `tauri dev`.
@@ -32,6 +35,8 @@ pub fn run() {
                 .user_agent("MonitorDesktop/0.1 (personal dashboard)")
                 .timeout(Duration::from_secs(60))
                 .gzip(true)
+                // Yahoo's fundamentals endpoint needs a session cookie.
+                .cookie_store(true)
                 .build()?;
             let cache_dir = app.path().app_cache_dir().ok().map(|d| d.join("data"));
             app.manage(AppState {
@@ -39,6 +44,7 @@ pub fn run() {
                 cache: cache::Cache::new(cache_dir),
                 gdelt_last: Mutex::new(None),
                 wb_gate: Mutex::new(None),
+                yahoo_crumb: Mutex::new(None),
             });
             Ok(())
         })
@@ -53,6 +59,10 @@ pub fn run() {
             worldbank::wb_indicator,
             wiki::wiki_notes,
             news::news_feed,
+            markets::market_chart,
+            markets::market_quotes,
+            markets::market_search,
+            markets::market_profile,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Monitor");

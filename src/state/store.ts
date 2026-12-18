@@ -2,6 +2,7 @@
 // In memory only: nothing survives a restart, by design.
 import { create } from "zustand";
 import { DEFAULT_METRIC } from "../lib/metrics";
+import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
 
 export type ChartType = "line" | "bar";
 export type NewsCategory = "all" | "world" | "finance";
@@ -20,6 +21,12 @@ export interface SharedState {
   newsFollowSelection: boolean;
   /** Bumped to ask the globe to fly somewhere. */
   flyTarget: { iso3: string; n: number } | null;
+  /** Active instrument for the Chart and Quote panels. */
+  symbol: string;
+  /** Favourites (seeded each launch; not persisted). */
+  watchlist: Instrument[];
+  /** Chart range key, see RANGES. */
+  chartRange: string;
 }
 
 export interface Actions {
@@ -34,10 +41,15 @@ export interface Actions {
   setNewsCategory: (c: NewsCategory) => void;
   setNewsFollowSelection: (b: boolean) => void;
   flyTo: (iso3: string) => void;
+  setSymbol: (symbol: string) => void;
+  addFavourite: (symbol: string, label?: string) => void;
+  removeFavourite: (symbol: string) => void;
+  setChartRange: (key: string) => void;
 }
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
+  "symbol", "watchlist", "chartRange",
 ];
 
 export const useStore = create<SharedState & Actions>((set, get) => ({
@@ -49,6 +61,9 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   newsCategory: "all",
   newsFollowSelection: true,
   flyTarget: null,
+  symbol: "SPY",
+  watchlist: DEFAULT_WATCHLIST,
+  chartRange: "6M",
 
   setMetric: (metric) => set({ metric }),
   select: (iso3, mode = "replace") => {
@@ -66,6 +81,15 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   setNewsCategory: (newsCategory) => set({ newsCategory }),
   setNewsFollowSelection: (newsFollowSelection) => set({ newsFollowSelection }),
   flyTo: (iso3) => set({ flyTarget: { iso3, n: (get().flyTarget?.n ?? 0) + 1 } }),
+  setSymbol: (symbol) => set({ symbol: symbol.toUpperCase() }),
+  addFavourite: (symbol, label) => {
+    const sym = symbol.toUpperCase();
+    if (get().watchlist.some((w) => w.symbol === sym)) return;
+    const group = sym.endsWith("=F") ? "Commodities" : "Stocks";
+    set({ watchlist: [...get().watchlist, { symbol: sym, label: label ?? sym, group }] });
+  },
+  removeFavourite: (symbol) => set({ watchlist: get().watchlist.filter((w) => w.symbol !== symbol.toUpperCase()) }),
+  setChartRange: (chartRange) => set({ chartRange }),
 }));
 
 export function pickShared(s: SharedState): SharedState {

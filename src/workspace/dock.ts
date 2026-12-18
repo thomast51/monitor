@@ -11,7 +11,7 @@ const POPIN_EVT = "monitor://popin";
 /** Panels currently living in their own window. */
 const poppedOut = new Map<PanelKind, string>();
 
-export const LAYOUTS = ["desk", "wire", "analysis"] as const;
+export const LAYOUTS = ["desk", "markets", "wire", "analysis"] as const;
 export type LayoutName = (typeof LAYOUTS)[number];
 
 export function attachDock(api: DockviewApi) {
@@ -31,7 +31,8 @@ export function openPanel(kind: PanelKind) {
     existing.api.setActive();
     return;
   }
-  const ref = dock.activePanel;
+  // Open as a tab next to a related panel when one is docked here.
+  const ref = (NEIGHBOURS[kind] ?? []).map((k) => dock!.getPanel(k)).find(Boolean) ?? dock.activePanel;
   dock.addPanel({
     id: kind,
     component: kind,
@@ -39,6 +40,17 @@ export function openPanel(kind: PanelKind) {
     position: ref ? { referencePanel: ref, direction: "within" } : undefined,
   });
 }
+
+const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
+  chart: ["compare", "ranking", "country"],
+  quote: ["country", "news"],
+  watchlist: ["news", "ranking", "country"],
+  compare: ["chart", "ranking"],
+  ranking: ["compare", "chart"],
+  country: ["quote", "news"],
+  news: ["quote", "watchlist", "country"],
+  globe: ["chart"],
+};
 
 export function applyLayout(name: LayoutName) {
   if (!dock) return;
@@ -76,6 +88,15 @@ export function applyLayout(name: LayoutName) {
     size("globe", { w: 0.49 });
     size("country", { w: 0.24 });
     size("compare", { h: 0.3 });
+  } else if (name === "markets") {
+    add("watchlist");
+    add("chart", "watchlist", "right");
+    add("quote", "chart", "right");
+    add("news", "quote", "within");
+    add("globe", "chart", "below");
+    d.getPanel("quote")?.api.setActive();
+    size("watchlist", { w: 0.2 });
+    size("chart", { w: 0.52, h: 0.64 });
   } else if (name === "wire") {
     add("news");
     add("globe", "news", "right");
