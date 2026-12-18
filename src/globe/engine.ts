@@ -275,7 +275,9 @@ function initFlowLayers(globe: GlobeInstance) {
     // Trade arcs are solid; their direction comes from travelling arrowheads.
     .arcDashLength((d: object) => (isTrade(d as Arc) ? 1 : 0.4))
     .arcDashGap((d: object) => (isTrade(d as Arc) ? 0 : 0.25))
-    .arcDashInitialGap(() => Math.random())
+    // The shader hides the line up to the initial gap: solid trade lines
+    // need none, or a random stretch at their destination end goes missing.
+    .arcDashInitialGap((d: object) => (isTrade(d as Arc) ? 0 : Math.random()))
     .arcDashAnimateTime((d: object) => (isTrade(d as Arc) ? 0 : 5200 - 2400 * (d as Arc).weight))
     .arcsTransitionDuration(0)
     .arcLabel((d: object) => `<div class="globe-tip">${(d as Arc).label}</div>`)

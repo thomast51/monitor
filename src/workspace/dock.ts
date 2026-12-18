@@ -181,7 +181,7 @@ export function applyLayout(name: LayoutName) {
     size("flows", { h: 0.62 });
     // Something to look at straight away.
     const { layers, setLayer } = useStore.getState();
-    if (!layers.oil && !layers.lng && !layers.trade) setLayer("oil", true);
+    if (!layers.oil && !layers.lng && !layers.trade) setLayer("trade", true);
     if (!layers.choke) setLayer("choke", true);
   } else if (name === "wire") {
     add("news");

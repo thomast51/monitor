@@ -1,7 +1,7 @@
 // Arrowheads that travel along the trade arcs, from source to destination.
 // The curve repeats three-globe's own arc shape, so they ride on the lines.
 import type { GlobeInstance } from "globe.gl";
-import { CubicBezierCurve3, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector3 } from "three";
+import { CircleGeometry, CubicBezierCurve3, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, Shape, ShapeGeometry, Vector3 } from "three";
 import { geoInterpolate } from "d3-geo";
 
 export interface ArrowArc {
@@ -33,6 +33,13 @@ let group: Group | null = null;
 let runners: Runner[] = [];
 let raf = 0;
 const geometries = new Map<number, ShapeGeometry>();
+const dots = new Map<number, CircleGeometry>();
+function dot(radius: number) {
+  const key = Math.round(radius * 10) / 10;
+  let g = dots.get(key);
+  if (!g) dots.set(key, (g = new CircleGeometry(key, 20)));
+  return g;
+}
 const materials = new Map<string, MeshBasicMaterial>();
 
 /** A flat notched arrowhead pointing along +X, lying in the XY plane. */
@@ -109,6 +116,12 @@ export function setArrows(g: GlobeInstance, arcs: ArrowArc[]) {
     const period = Math.max(3500, (length / 14) * 1000);
     const geo = head(2.4 + a.stroke * 1.8);
     const seed = Math.random();
+    // A dot where the flow lands, lying flat on the ground.
+    const end = curve.getPoint(1);
+    const mark = new Mesh(dot(0.5 + a.stroke * 0.9), material(a.color));
+    mark.position.copy(end).multiplyScalar(1.0015);
+    mark.lookAt(end.clone().multiplyScalar(2));
+    group.add(mark);
     for (let i = 0; i < count; i++) {
       const mesh = new Mesh(geo, material(a.color));
       group.add(mesh);
