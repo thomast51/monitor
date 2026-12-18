@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useCsv } from "../lib/csvExport";
+import { openPanel } from "../workspace/dock";
 import type { EChartsOption } from "echarts";
 import { useStore } from "../state/store";
 import { useIndicator } from "../lib/hooks";
@@ -126,6 +127,11 @@ export function ComparePanel() {
         <span className="muted">–</span>
         {yearInput(to, (n) => setRange([from, n]), "now")}
         {error && <span className="err">{error}</span>}
+        {selection.length === 2 && (
+          <button className="link" onClick={() => openPanel("versus")} title="Both countries side by side: figures, trade, markets">
+            Head to head →
+          </button>
+        )}
       </div>
 
       {loading && <Loader overlay label={`Loading ${metric?.label ?? "data"} from the World Bank…`} />}

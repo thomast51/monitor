@@ -47,6 +47,7 @@ const COMMANDS: [string, string][] = [
   ["OPEN RANKING  ·  POP", "Open or pop out a panel"],
   ["LAYOUT FLOWS  ·  LAYOUT <view>", "Switch layout or view"],
   ["REGIONS FRA", "A country by region"],
+  ["VS FRA DEU", "Two countries head to head"],
   ["NIGHT  ·  DAY", "Theme"],
 ];
 

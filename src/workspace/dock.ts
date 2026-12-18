@@ -130,6 +130,7 @@ const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
   sectors: ["chart", "globe", "watchlist"],
   correlation: ["chart", "globe", "watchlist"],
   regions: ["country", "globe", "compare"],
+  versus: ["compare", "country", "ranking"],
 };
 
 export function applyLayout(name: LayoutName) {

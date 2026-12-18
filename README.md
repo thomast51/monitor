@@ -30,6 +30,7 @@ Every push to `main` builds Windows and macOS installers (`.github/workflows/bui
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
   - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
   - `OPEN WORKBENCH`, `NIGHT`, `DAY`
+  - `VS FRA DEU` (two countries head to head), `HELP`, `ABOUT`, `SOURCES`
   - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`, `OPEN SECTORS`, `OPEN CORR`, `REGIONS FRA` (or `OPEN REGIONS`)
 - **Globe**
   - Click a country to select it; Ctrl+click adds or removes countries.
@@ -55,6 +56,7 @@ Every push to `main` builds Windows and macOS installers (`.github/workflows/bui
 - **Sectors** (Markets layout, next to the chart): S&P 500 sectors as a map sized by index weight, plus 24 industries and 10 benchmarks, coloured by change over 1D to 1Y (the period is shared with the globe's market modes). Click a tile to chart it.
 - **Correlation** (Markets layout, next to the chart): how the watchlist's daily returns move together over 3M, 6M or 1Y, grouped by similarity or in watchlist order. Click a square to compare the two lines, indexed to 100.
 - **Regions** (Analysis layout, next to the Country panel; also "By region →" in the Country panel): how GDP, GDP per person, population, unemployment, life expectancy or the agriculture, industry and services shares split across the focused country's regions. While the panel is visible, the globe draws that country as its regions, coloured by the metric, and frames it. The panel lists the regions with their share of the country (or their gap to the national figure for rates), a treemap of shares and the trend of the top six. Click a row to fly to the region, or click a region on the globe to pick its row. Switch between large regions and smaller areas (départements, provinces…) where the OECD has both, and pick the year. A few regions don't match a map shape and stay grey.
+- **Head to head** (`VS FRA DEU`, or "Head to head →" in Compare when two countries are selected): the first two selected countries side by side: sixteen key figures with their rank among all countries and a two-sided bar, the trade between them (each way, share of the total, partner rank, balance, and the other side's own figure; click a line for its products), and their stock market funds and currencies. Click a figure to map it.
 - **Country dossier** (Country panel, "Markets and trade"): the country's stock market fund and currency over 1D to 1Y, its top exports by product, its main customers and suppliers, and the current headlines that mention it.
 - **Export to CSV**: the CSV button in a panel's tab bar (next to ⇱) saves what the panel shows as a spreadsheet file in Downloads\Monitor: the globe's values, the ranking, compared series, regions, trade partners and oil or LNG flows, the Workbench chart, the watchlist, the stock chart's candles, sectors, the correlation matrix, the yield curve history, the calendar and the news list.
 - **Snapshot**: `Ctrl+Shift+S` or Snap in the top bar saves the window as a PNG in Pictures\Monitor, pen drawings included. Works in pop-out windows too.

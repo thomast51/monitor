@@ -83,6 +83,10 @@ export function run(p: Parsed) {
     }
     return openPanel("news");
   }
+  if (k.has("VS")) {
+    if (cs.length >= 2) s.setSelection(cs.slice(0, 2));
+    return openPanel("versus");
+  }
   if (k.has("REGIONS")) {
     if (cs[0]) {
       s.setSelection([cs[0]]);
