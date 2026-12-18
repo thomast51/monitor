@@ -234,6 +234,41 @@ function chokeLabel(c: Chokepoint) {
   return el;
 }
 
+// ---------- Camera guard ----------
+// A non-finite camera (NaN position) draws nothing: the globe vanishes.
+const finitePov = (p: { lat?: number; lng?: number; altitude?: number }) =>
+  [p.lat, p.lng, p.altitude].every((v) => v == null || Number.isFinite(v)) && (p.altitude == null || p.altitude > 0.02);
+let lastGood = { ...HOME_VIEW };
+
+/** Refuses camera moves to invalid places, and reports where they came from. */
+function rejectBadViews(globe: GlobeInstance) {
+  const set = globe.pointOfView.bind(globe) as (pov?: object, ms?: number) => unknown;
+  (globe as unknown as { pointOfView: (pov?: object, ms?: number) => unknown }).pointOfView = (pov?: object, ms?: number) => {
+    if (pov === undefined) return set();
+    if (!finitePov(pov as { lat?: number })) {
+      console.warn("[globe] refused camera move", JSON.stringify(pov), new Error().stack?.split("\n").slice(2, 6).join(" | "));
+      return globe;
+    }
+    return set(pov, ms);
+  };
+}
+
+/** Puts the camera back on its last good view if it ever becomes invalid. */
+function guardCamera(globe: GlobeInstance) {
+  const p = globe.camera().position;
+  const pov = globe.pointOfView();
+  if (Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && finitePov(pov)) {
+    lastGood = { lat: pov.lat, lng: pov.lng, altitude: pov.altitude };
+    return;
+  }
+  console.warn("[globe] camera was invalid, restored", JSON.stringify(lastGood));
+  const c = globe.controls() as unknown as { target: { set: (x: number, y: number, z: number) => void }; update: () => void };
+  c.target.set(0, 0, 0);
+  globe.camera().position.set(0, 0, 300);
+  globe.pointOfView(lastGood, 0);
+  c.update();
+}
+
 const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports";
 const arcStroke = (a: Arc) => (isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight);
 const altCache = new WeakMap<Arc, number>();
@@ -321,6 +356,7 @@ function initFlowLayers(globe: GlobeInstance) {
   });
   // Programmatic camera moves (fly-to, reset) do not always fire "change".
   setInterval(() => {
+    guardCamera(globe);
     updateLabelVisibility();
     scheduleDetail(0);
   }, 300);
@@ -442,6 +478,7 @@ export function getEngine(): Engine {
     })
     .onGlobeClick(() => clearSelection());
   globe.pointOfView(HOME_VIEW);
+  rejectBadViews(globe);
   const c = globe.controls();
   c.autoRotateSpeed = 0.35;
   c.enableDamping = true;
