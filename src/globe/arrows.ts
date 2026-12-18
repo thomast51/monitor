@@ -68,6 +68,34 @@ function material(color: string) {
   return m;
 }
 
+const unit = (lng: number, lat: number, alt: number) => {
+  const phi = ((90 - lat) * Math.PI) / 180;
+  const theta = ((90 - lng) * Math.PI) / 180;
+  const r = 1 + alt;
+  return new Vector3(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi), r * Math.sin(phi) * Math.sin(theta));
+};
+
+/** Lowest altitude, at least `wanted`, at which the arc clears the map.
+ *  three-globe's arcs are cubic Béziers through two raised control points;
+ *  over long distances a low one cuts through the sphere. */
+export function clearAltitude(startLat: number, startLng: number, endLat: number, endLng: number, wanted: number) {
+  const lerp = geoInterpolate([startLng, startLat], [endLng, endLat]);
+  const [m1, m2] = [0.25, 0.75].map((t) => lerp(t));
+  const p0 = unit(startLng, startLat, 0);
+  const p3 = unit(endLng, endLat, 0);
+  const pt = new Vector3();
+  let alt = wanted;
+  for (let i = 0; i < 40; i++) {
+    const c = new CubicBezierCurve3(p0, unit(m1[0], m1[1], alt * 1.5), unit(m2[0], m2[1], alt * 1.5), p3);
+    let ok = true;
+    // Countries sit at altitude 0.007: keep the middle of the arc above them.
+    for (let t = 0.08; t <= 0.92 && ok; t += 0.04) if (c.getPoint(t, pt).length() < 1.012) ok = false;
+    if (ok) return alt;
+    alt = alt * 1.12 + 0.002;
+  }
+  return alt;
+}
+
 /** Same construction as three-globe's arcs (start and end on the ground). */
 function arcCurve(g: GlobeInstance, a: ArrowArc) {
   const v = (lng: number, lat: number, alt: number) => {

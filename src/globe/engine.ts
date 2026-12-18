@@ -13,7 +13,7 @@ import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type S
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
 import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
-import { setArrows } from "./arrows";
+import { clearAltitude, setArrows } from "./arrows";
 import { applyDetailTheme, detailElement, detailLabels, setDetailLoaded, type DetailLabel } from "./detail";
 
 /** Degrees between cap fill points: higher is much cheaper to build. */
@@ -236,12 +236,19 @@ function chokeLabel(c: Chokepoint) {
 
 const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports";
 const arcStroke = (a: Arc) => (isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight);
+const altCache = new WeakMap<Arc, number>();
 function arcAltitude(a: Arc) {
+  let alt = altCache.get(a);
+  if (alt != null) return alt;
   const span = angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180;
   // Exports arc high, imports stay low: the two never sit on each other.
-  if (a.kind === "exports") return 0.05 + 0.24 * span;
-  if (a.kind === "imports") return 0.012 + 0.06 * span;
-  return 0.04 + 0.2 * span;
+  const wanted = a.kind === "exports" ? 0.05 + 0.24 * span : a.kind === "imports" ? 0.012 + 0.06 * span : 0.04 + 0.2 * span;
+  // Long low arcs would dip under the map: raise them just enough. Exports
+  // keep a margin above imports on the same route.
+  alt = clearAltitude(a.startLat, a.startLng, a.endLat, a.endLng, wanted);
+  if (a.kind === "exports") alt = Math.max(alt, clearAltitude(a.startLat, a.startLng, a.endLat, a.endLng, 0.012 + 0.06 * span) * 1.6);
+  altCache.set(a, alt);
+  return alt;
 }
 /** Trade arcs carry arrowheads travelling to their destination. */
 function applyArrows() {
