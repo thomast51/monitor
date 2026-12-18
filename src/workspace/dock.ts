@@ -16,6 +16,7 @@ export type LayoutName = (typeof LAYOUTS)[number];
 
 export function attachDock(api: DockviewApi) {
   dock = api;
+  if (import.meta.env.DEV) Object.assign(window, { __dock: api, __applyLayout: applyLayout });
 }
 
 export function openPanel(kind: PanelKind) {
@@ -70,9 +71,10 @@ export function applyLayout(name: LayoutName) {
     add("compare", "globe", "below");
     add("ranking", "compare", "within");
     d.getPanel("compare")?.api.setActive();
-    // Each resize moves the neighbouring sash, so set the outer column first.
-    size("news", { w: 0.27 });
+    // A resize takes its space from the views after it: size left to right
+    // and let the last column (news) keep the rest.
     size("globe", { w: 0.49 });
+    size("country", { w: 0.24 });
     size("compare", { h: 0.3 });
   } else if (name === "wire") {
     add("news");

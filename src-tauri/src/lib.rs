@@ -16,6 +16,12 @@ pub struct AppState {
     pub wb_gate: Mutex<Option<Instant>>,
 }
 
+/// Prints frontend errors in the terminal running `tauri dev`.
+#[tauri::command]
+fn log_frontend(window: tauri::Window, level: String, message: String) {
+    eprintln!("[ui:{}:{}] {}", window.label(), level, message);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -43,6 +49,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            log_frontend,
             worldbank::wb_indicator,
             wiki::wiki_notes,
             news::news_feed,
