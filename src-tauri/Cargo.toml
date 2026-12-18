@@ -22,6 +22,7 @@ futures = "0.3"
 feed-rs = "2"
 chrono = { version = "0.4", features = ["serde"] }
 urlencoding = "2"
+csv = "1"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"

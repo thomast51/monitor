@@ -11,6 +11,7 @@ import { GRAPHITE, INK, VERMILION } from "../lib/color";
 import { EChart } from "../charts/EChart";
 import { Loader } from "../components/Loader";
 import { CountryDossier } from "./CountryDossier";
+import { openPanel } from "../workspace/dock";
 
 /** Rank of a country among all countries for an indicator's latest values. */
 function rankOf(d: IndicatorData, iso: string): [number, number] | null {
@@ -114,6 +115,9 @@ export function CountryPanel() {
         <h1>{countryName(focus)}</h1>
         <button className="link" onClick={() => useStore.getState().flyTo(focus)}>
           Locate on globe
+        </button>
+        <button className="link by-region" onClick={() => openPanel("regions")}>
+          By region →
         </button>
       </header>
 

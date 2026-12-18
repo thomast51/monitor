@@ -6,6 +6,7 @@ import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
 import type { LayerKey } from "../lib/flows";
 import type { Theme } from "../lib/color";
 import type { Period } from "../lib/worldMarkets";
+import type { RegionMetric } from "../lib/regions";
 
 export type ChartType = "line" | "bar";
 export type NewsCategory = "all" | "world" | "finance";
@@ -23,7 +24,7 @@ export interface SharedState {
   newsCategory: NewsCategory;
   newsFollowSelection: boolean;
   /** Bumped to ask the globe to fly to a country or a point. */
-  flyTarget: { iso3?: string; lat?: number; lng?: number; n: number } | null;
+  flyTarget: { iso3?: string; lat?: number; lng?: number; alt?: number; n: number } | null;
   /** Active instrument for the Chart and Quote panels. */
   symbol: string;
   /** Favourites (seeded each launch; not persisted). */
@@ -38,6 +39,8 @@ export interface SharedState {
   flowsTab: FlowsTab;
   /** Day (paper) or night edition. */
   theme: Theme;
+  /** Regions view of the focused country (the Regions panel drives it). */
+  regionView: RegionView;
   /** What colours the globe: a World Bank metric, or a live mode. */
   globeMode: GlobeMode;
   /** Period for the markets and currency modes. */
@@ -46,6 +49,16 @@ export interface SharedState {
   exposure: string;
   /** Workbench chart settings (metric B "" = none). */
   workbench: WorkbenchConfig;
+}
+
+export interface RegionView {
+  /** True while a Regions panel is open: the globe shows the regions. */
+  active: boolean;
+  metric: RegionMetric;
+  /** TL2, TL3 or ADM1; null = the coarsest available. */
+  level: string | null;
+  /** null = the latest year most regions report. */
+  year: number | null;
 }
 
 export type GlobeMode = "metric" | "markets" | "fx" | "news" | "exposure";
@@ -73,7 +86,7 @@ export interface Actions {
   setNewsCategory: (c: NewsCategory) => void;
   setNewsFollowSelection: (b: boolean) => void;
   flyTo: (iso3: string) => void;
-  flyToPoint: (lat: number, lng: number) => void;
+  flyToPoint: (lat: number, lng: number, alt?: number) => void;
   setLayer: (key: LayerKey, on?: boolean) => void;
   setChokepoint: (id: string | null) => void;
   /** Shows a Flows tab, turning its globe layer on. */
@@ -82,6 +95,7 @@ export interface Actions {
   setWorkbench: (patch: Partial<WorkbenchConfig>) => void;
   setGlobeMode: (m: GlobeMode, opts?: { period?: Period; exposure?: string }) => void;
   setMarketPeriod: (p: Period) => void;
+  setRegionView: (patch: Partial<RegionView>) => void;
   setSymbol: (symbol: string) => void;
   addFavourite: (symbol: string, label?: string) => void;
   removeFavourite: (symbol: string) => void;
@@ -90,7 +104,7 @@ export interface Actions {
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView",
 ];
 
 export const useStore = create<SharedState & Actions>((set, get) => ({
@@ -109,6 +123,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   chokepoint: null,
   flowsTab: "oil",
   theme: "day",
+  regionView: { active: false, metric: "gdp", level: null, year: null },
   globeMode: "metric",
   marketPeriod: "1D",
   exposure: "CL=F",
@@ -117,6 +132,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   // Picking a statistic puts the globe back on statistics.
   setMetric: (metric) => set({ metric, globeMode: "metric" }),
   setMarketPeriod: (marketPeriod) => set({ marketPeriod }),
+  setRegionView: (patch) => set((s) => ({ regionView: { ...s.regionView, ...patch } })),
   setGlobeMode: (globeMode, opts) =>
     set({
       globeMode,
@@ -138,7 +154,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   setNewsCategory: (newsCategory) => set({ newsCategory }),
   setNewsFollowSelection: (newsFollowSelection) => set({ newsFollowSelection }),
   flyTo: (iso3) => set({ flyTarget: { iso3, n: (get().flyTarget?.n ?? 0) + 1 } }),
-  flyToPoint: (lat, lng) => set({ flyTarget: { lat, lng, n: (get().flyTarget?.n ?? 0) + 1 } }),
+  flyToPoint: (lat, lng, alt) => set({ flyTarget: { lat, lng, alt, n: (get().flyTarget?.n ?? 0) + 1 } }),
   setLayer: (key, on) => set({ layers: { ...get().layers, [key]: on ?? !get().layers[key] } }),
   setChokepoint: (chokepoint) => set(chokepoint ? { chokepoint, flowsTab: "choke" } : { chokepoint }),
   setTheme: (theme) => set({ theme }),

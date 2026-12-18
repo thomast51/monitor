@@ -42,6 +42,8 @@ export const live = {
   scale: makeScale([]) as Scale,
   selection: [] as string[],
   hover: null as string | null,
+  /** Hovered region shape (region layer). */
+  hoverRegion: null as number | null,
   metric: undefined as Metric | undefined,
   total: 0,
   /** Extra tooltip line per country (live modes). */
@@ -49,6 +51,39 @@ export const live = {
   /** Extra action on a country click (markets mode charts the fund). */
   onCountryClick: null as ((iso3: string) => void) | null,
 };
+
+// ---------- Region layer: one country split into its regions ----------
+
+export interface RegionFeature {
+  type: "Feature";
+  geometry: { type: "MultiPolygon"; coordinates: [number, number][][][] };
+  properties: { region: true; iso3: string; idx: number; name: string; code: string | null };
+}
+export const regionLayer = {
+  iso3: null as string | null,
+  features: [] as RegionFeature[],
+  color: (_f: RegionFeature) => NO_DATA as string,
+  tip: (_f: RegionFeature) => "",
+  onClick: null as ((f: RegionFeature) => void) | null,
+};
+const isRegion = (d: object): d is RegionFeature => !!(d as RegionFeature).properties?.region;
+
+/** Shows a country's regions in place of the country (null hides them). */
+export function setRegionLayer(next: Partial<typeof regionLayer> | null) {
+  if (!next) Object.assign(regionLayer, { iso3: null, features: [], onClick: null });
+  else Object.assign(regionLayer, next);
+  live.hoverRegion = null;
+  applyPolygons();
+  refresh();
+}
+
+let builtList: CountryFeature[] = [];
+function applyPolygons() {
+  const g = engine?.globe;
+  if (!g) return;
+  const iso = regionLayer.features.length ? regionLayer.iso3 : null;
+  g.polygonsData(iso ? [...builtList.filter((f) => f.properties.iso3 !== iso), ...regionLayer.features] : builtList);
+}
 
 // ---------- Flow layers ----------
 
@@ -289,13 +324,15 @@ export function refresh() {
   const L = live;
   const iso = (d: object) => (d as CountryFeature).properties.iso3;
   g.polygonCapMaterial((d: object) => {
+    if (isRegion(d)) return mat(regionLayer.color(d));
     const i = iso(d);
     const v = i ? L.values.get(i)?.[1] : undefined;
     return mat(v == null ? NO_DATA : L.scale.color(v));
   })
-    .polygonSideMaterial((d: object) => mat(L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE))
-    .polygonStrokeColor((d: object) => (L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
+    .polygonSideMaterial((d: object) => mat(!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE))
+    .polygonStrokeColor((d: object) => (!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
     .polygonAltitude((d: object) => {
+      if (isRegion(d)) return d.properties.idx === L.hoverRegion ? BASE_ALT + 0.006 : BASE_ALT + 0.001;
       const i = iso(d);
       // Zoomed in, raised countries would bury the region borders and
       // labels, so the lift shrinks to stay just under them.
@@ -318,7 +355,8 @@ function buildProgressively(e: Engine) {
   });
   const step = () => {
     e.built = Math.min(order.length, e.built + BATCH);
-    e.globe.polygonsData(order.slice(0, e.built));
+    builtList = order.slice(0, e.built);
+    applyPolygons();
     notify();
     if (e.built < order.length) setTimeout(step, 16);
   };
@@ -338,6 +376,7 @@ export function getEngine(): Engine {
     .polygonCapCurvatureResolution(CAP_RESOLUTION)
     .polygonsTransitionDuration(0)
     .polygonLabel((d: object) => {
+      if (isRegion(d)) return regionLayer.tip(d);
       const f = d as CountryFeature;
       const iso = f.properties.iso3;
       const v = iso ? live.values.get(iso) : undefined;
@@ -351,11 +390,13 @@ export function getEngine(): Engine {
       </div>`;
     })
     .onPolygonHover((d: object | null) => {
-      live.hover = d ? (d as CountryFeature).properties.iso3 : null;
+      live.hoverRegion = d && isRegion(d) ? d.properties.idx : null;
+      live.hover = d && !isRegion(d) ? (d as CountryFeature).properties.iso3 : null;
       el.style.cursor = d ? "pointer" : "grab";
       refresh();
     })
     .onPolygonClick((d: object, ev: MouseEvent) => {
+      if (isRegion(d)) return regionLayer.onClick?.(d);
       const iso = (d as CountryFeature).properties.iso3;
       if (!iso) return;
       select(iso, ev.ctrlKey || ev.shiftKey || ev.metaKey ? "toggle" : "replace");

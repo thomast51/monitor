@@ -12,6 +12,7 @@ import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from ".
 import { Loader } from "../components/Loader";
 import { useFlowLayers } from "../globe/layers";
 import { onDetailStatus } from "../globe/detail";
+import { RegionOverlay } from "../globe/RegionOverlay";
 import { LAYERS } from "../lib/flows";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
@@ -31,6 +32,8 @@ export function GlobePanel() {
   const metricCode = useStore((s) => s.metric);
   const selection = useStore((s) => s.selection);
   const flyTarget = useStore((s) => s.flyTarget);
+  // The regions view brings its own legend.
+  const regionsOn = useStore((s) => s.regionView.active && !!s.focus);
   const { setMetric, select, setSelection, clearSelection, setGlobeMode } = useStore.getState();
   const globeMode = useStore((s) => s.globeMode);
   const marketPeriod = useStore((s) => s.marketPeriod);
@@ -100,7 +103,7 @@ export function GlobePanel() {
   useEffect(() => {
     if (!flyTarget) return;
     if (flyTarget.lat != null && flyTarget.lng != null) {
-      getEngine().globe.pointOfView({ lat: flyTarget.lat, lng: flyTarget.lng, altitude: 1.4 }, 1100);
+      getEngine().globe.pointOfView({ lat: flyTarget.lat, lng: flyTarget.lng, altitude: flyTarget.alt ?? 1.4 }, 1100);
       return;
     }
     const f = flyTarget.iso3 ? BY_ISO.get(flyTarget.iso3) : undefined;
@@ -275,7 +278,8 @@ export function GlobePanel() {
         </div>
       )}
 
-      <div className="legend">
+      <RegionOverlay />
+      <div className="legend" hidden={regionsOn}>
         <div className="legend-ramp">
           {scale.ramp.map((c, i) => (
             <div key={c + i} className="legend-cell">

@@ -19,7 +19,7 @@ import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
 import { PERIODS, type Period } from "../lib/worldMarkets";
 import type { GlobeMode } from "../state/store";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
@@ -28,7 +28,7 @@ const PANEL_WORDS: Record<string, PanelKind> = {
   WATCHLIST: "watchlist", WATCH: "watchlist", CHART: "chart", PRICE: "chart", QUOTE: "quote",
   FLOWS: "flows", WORKBENCH: "workbench", WB: "workbench", BUILDER: "workbench",
   YIELDS: "yields", CURVE: "yields", RATES: "yields", CALENDAR: "calendar", CAL: "calendar",
-  SECTORS: "sectors", HEATMAP: "sectors", CORRELATION: "correlation", CORR: "correlation",
+  REGIONS: "regions", REGION: "regions", SECTORS: "sectors", HEATMAP: "sectors", CORRELATION: "correlation", CORR: "correlation",
 };
 
 /** Words after FLOWS that name a layer. */
@@ -164,6 +164,7 @@ export function describe(p: Parsed): string | null {
     const cat = k.has("FINANCE") ? "markets news" : k.has("WORLD") ? "world news" : "news";
     return p.countries.length ? `Show ${cat} about ${who}` : `Show all ${cat}`;
   }
+  if (k.has("REGIONS")) return p.countries[0] ? `Regions of ${countryName(p.countries[0])}` : "Open the Regions panel";
   if (k.has("HIST")) return p.countries[0] ? `Notes and history of ${countryName(p.countries[0])}` : null;
   if (k.has("SEL")) return p.countries.length ? `Select ${who}` : null;
   if (k.has("MAP") && p.globeMode)

@@ -71,6 +71,13 @@ export function run(p: Parsed) {
     }
     return openPanel("news");
   }
+  if (k.has("REGIONS")) {
+    if (cs[0]) {
+      s.setSelection([cs[0]]);
+      s.setFocus(cs[0]);
+    }
+    return openPanel("regions");
+  }
   if (k.has("HIST") && cs[0]) {
     s.setSelection([cs[0]]);
     s.setFocus(cs[0]);

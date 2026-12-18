@@ -718,3 +718,24 @@ td.down { color: var(--vermilion); }
 /* The label renderer sets large z-indexes on each label: keep them inside the globe. */
 .globe-host { z-index: 0; isolation: isolate; }
 .globe-head { background: rgba(var(--paper-rgb), 0.8); padding: 4px 10px 6px 8px; margin: -4px 0 0 -8px; }
+
+/* ---------- Regions ---------- */
+.regions-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--rule); }
+.regions-head h1 { font: 600 26px var(--serif); margin: 2px 0 6px; }
+.regions-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.regions-controls select { font: 12px var(--sans); }
+.regions-body { padding: 4px 14px 16px; }
+.regions-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.regions-figs .figure { cursor: default; }
+.regions-figs .figure:nth-child(n) { padding-left: 8px; border-left: 1px solid var(--rule); }
+.regions-figs .figure:first-child { padding-left: 0; border-left: 0; }
+.regions-treemap { height: 230px; }
+.regions-trend { height: 220px; }
+.regions-table tbody tr { cursor: pointer; }
+.regions-table tbody tr:hover td { background: var(--paper-2); }
+.regions-table tbody tr.picked td { background: rgba(var(--ink-rgb), 0.07); font-weight: 600; }
+.regions .section-title { margin-top: 12px; }
+.region-legend { left: auto; right: 14px; max-width: 420px; }
+.region-legend-title { font: 600 11px var(--cond); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.country-head .by-region { margin-left: 14px; }
+.region-legend { left: 14px; right: auto; }

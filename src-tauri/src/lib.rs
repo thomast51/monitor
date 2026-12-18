@@ -3,6 +3,7 @@ mod flows;
 mod macro_data;
 mod snapshot;
 mod detail;
+mod regions;
 mod markets;
 mod news;
 mod wiki;
@@ -23,6 +24,10 @@ pub struct AppState {
     pub yahoo_crumb: Mutex<Option<String>>,
     /// Spaces UN Comtrade requests (about one per second allowed).
     pub comtrade_gate: Mutex<Option<Instant>>,
+    /// One regional dataset download at a time (OECD, DOSE).
+    pub regions_gate: Mutex<()>,
+    /// One region-shape download at a time.
+    pub shapes_gate: Mutex<()>,
 }
 
 /// Prints frontend errors in the terminal running `tauri dev`.
@@ -52,6 +57,8 @@ pub fn run() {
                 wb_gate: Mutex::new(None),
                 yahoo_crumb: Mutex::new(None),
                 comtrade_gate: Mutex::new(None),
+                regions_gate: Mutex::new(()),
+                shapes_gate: Mutex::new(()),
             });
             Ok(())
         })
@@ -76,6 +83,8 @@ pub fn run() {
             flows::country_products,
             snapshot::snapshot,
             detail::globe_detail,
+            regions::regional_data,
+            regions::region_shapes,
             markets::market_perf,
             macro_data::treasury_yields,
             macro_data::econ_calendar,

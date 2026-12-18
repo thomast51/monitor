@@ -57,6 +57,7 @@ const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
   calendar: ["news", "quote", "country"],
   sectors: ["chart", "globe", "watchlist"],
   correlation: ["chart", "globe", "watchlist"],
+  regions: ["country", "globe", "compare"],
 };
 
 export function applyLayout(name: LayoutName) {
@@ -132,6 +133,8 @@ export function applyLayout(name: LayoutName) {
     add("ranking", "workbench", "right");
     add("globe", "workbench", "below");
     add("country", "globe", "right");
+    add("regions", "country", "within");
+    d.getPanel("country")?.api.setActive();
     d.getPanel("workbench")?.api.setActive();
     size("workbench", { w: 0.66, h: 0.6 });
     size("globe", { w: 0.4 });

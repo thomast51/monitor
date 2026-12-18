@@ -25,7 +25,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
   - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
   - `OPEN WORKBENCH`, `NIGHT`, `DAY`
-  - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`, `OPEN SECTORS`, `OPEN CORR`
+  - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`, `OPEN SECTORS`, `OPEN CORR`, `REGIONS FRA` (or `OPEN REGIONS`)
 - **Globe**
   - Click a country to select it; Ctrl+click adds or removes countries.
   - Hold Alt and drag to lasso several countries (add Shift to add them to the current selection).
@@ -45,6 +45,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **Calendar** (Markets layout, behind the quote): Fed rate decisions, BEA and Census releases, and the next earnings of the stocks in the watchlist (click one to open its quote). CPI and jobs-report dates are missing because BLS blocks automated requests.
 - **Sectors** (Markets layout, next to the chart): S&P 500 sectors as a map sized by index weight, plus 24 industries and 10 benchmarks, coloured by change over 1D to 1Y (the period is shared with the globe's market modes). Click a tile to chart it.
 - **Correlation** (Markets layout, next to the chart): how the watchlist's daily returns move together over 3M, 6M or 1Y, grouped by similarity or in watchlist order. Click a square to compare the two lines, indexed to 100.
+- **Regions** (Analysis layout, next to the Country panel; also "By region →" in the Country panel): how GDP, GDP per person, population, unemployment, life expectancy or the agriculture, industry and services shares split across the focused country's regions. While the panel is visible, the globe draws that country as its regions, coloured by the metric, and frames it. The panel lists the regions with their share of the country (or their gap to the national figure for rates), a treemap of shares and the trend of the top six. Click a row to fly to the region, or click a region on the globe to pick its row. Switch between large regions and smaller areas (départements, provinces…) where the OECD has both, and pick the year. A few regions don't match a map shape and stay grey.
 - **Country dossier** (Country panel, "Markets and trade"): the country's stock market fund and currency over 1D to 1Y, its top exports by product, its main customers and suppliers, and the current headlines that mention it.
 - **Snapshot**: `Ctrl+Shift+S` or Snap in the top bar saves the window as a PNG in Pictures\Monitor, pen drawings included. Works in pop-out windows too.
 - **Night edition**: the Night/Day button in the top bar, or `NIGHT` / `DAY`.
@@ -60,6 +61,7 @@ npm run tauri build  # standalone .exe / installer in src-tauri/target/release/b
 - **Markets**: Yahoo Finance public endpoints (unofficial, no key, about 15 minutes delayed): prices, candles, fundamentals, search and company news.
 - **Flows**: UN Comtrade (trade, crude oil HS 2709, LNG HS 271111; importer-reported, cached a week), TeleGeography submarine cable map, Global Shipping Lanes by P. Benden (CC BY 4.0), chokepoint volumes from U.S. EIA estimates.
 - **Map detail**: Natural Earth cities, first-level regions (borders and label points) and rivers.
+- **Regions**: OECD Regional Database (SDMX API, about 50 countries, to 2024–25); for other countries DOSE V2.18 (Wenz et al., CC BY 4.0, 83 countries, to 2019, current US dollars). Region shapes: Natural Earth admin-1 polygons. Each dataset downloads once (OECD a few MB per metric, DOSE 22 MB, shapes 40 MB) and is cached a month.
 - **Live globe**: Yahoo Finance (country funds, currency pairs), UN Comtrade all-exporter totals (cached a week).
 - **Yields and calendar**: U.S. Treasury daily par yield curve CSV (cached 6 hours); Federal Reserve FOMC calendar, BEA release schedule, Census economic indicator calendar (cached a day).
 - **News**: RSS feeds from 16 outlets, plus GDELT for country-filtered news. GDELT allows at most one request every 5 seconds; when it refuses, the feed falls back to RSS only.

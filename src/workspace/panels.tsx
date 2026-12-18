@@ -13,8 +13,9 @@ import { YieldsPanel } from "../panels/YieldsPanel";
 import { CalendarPanel } from "../panels/CalendarPanel";
 import { SectorsPanel } from "../panels/SectorsPanel";
 import { CorrelationPanel } from "../panels/CorrelationPanel";
+import { RegionsPanel } from "../panels/RegionsPanel";
 
-export type PanelKind = "globe" | "country" | "compare" | "news" | "ranking" | "watchlist" | "chart" | "quote" | "flows" | "workbench" | "yields" | "calendar" | "sectors" | "correlation";
+export type PanelKind = "globe" | "country" | "compare" | "news" | "ranking" | "watchlist" | "chart" | "quote" | "flows" | "workbench" | "yields" | "calendar" | "sectors" | "correlation" | "regions";
 
 export const PANELS: Record<PanelKind, { title: string; component: FunctionComponent }> = {
   globe: { title: "Globe", component: GlobePanel },
@@ -31,6 +32,7 @@ export const PANELS: Record<PanelKind, { title: string; component: FunctionCompo
   calendar: { title: "Calendar", component: CalendarPanel },
   sectors: { title: "Sectors", component: SectorsPanel },
   correlation: { title: "Correlation", component: CorrelationPanel },
+  regions: { title: "Regions", component: RegionsPanel },
 };
 
 export const isPanelKind = (s: string | null): s is PanelKind => !!s && s in PANELS;
