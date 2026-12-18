@@ -196,4 +196,4 @@ POP                     Pop the focused panel out into its own window
 ---
 
 ## 7. Out of scope (for now)
-Accounts, sync, mobile, alerts, AI summaries, portfolio/P&L, time slider, persistence.
+Accounts, sync, mobile, alerts, AI summaries, portfolio/P&L, time slider, persistence (except the user's saved views, kept in local storage).

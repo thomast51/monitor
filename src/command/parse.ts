@@ -13,6 +13,7 @@ import { GROUPS, countryName, resolveCountry, searchCountries } from "../lib/cou
 import { METRICS, findMetric, type Metric } from "../lib/metrics";
 import { PANELS, type PanelKind } from "../workspace/panels";
 import { LAYOUTS, type LayoutName } from "../workspace/dock";
+import { findView, listViews } from "../workspace/views";
 import { COMMODITY_ALIASES, TICKER_RE } from "../lib/markets";
 import { useStore } from "../state/store";
 import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
@@ -59,6 +60,8 @@ export interface Parsed {
   range?: [number | null, number | null];
   panel?: PanelKind;
   layout?: LayoutName;
+  /** A saved custom view, named after LAYOUT. */
+  view?: string;
   /** Market instrument (Yahoo symbol). */
   ticker?: string;
   /** Flow layer named after FLOWS. */
@@ -90,6 +93,13 @@ export function parse(input: string): Parsed {
     if (prev === "LAYOUT" && !p.layout && (LAYOUTS as readonly string[]).includes(t.toLowerCase())) {
       p.layout = t.toLowerCase() as LayoutName;
       continue;
+    }
+    if (prev === "LAYOUT" && !p.layout && !p.view) {
+      const v = findView(tokens.slice(i).join(" "));
+      if (v) {
+        p.view = v.name;
+        break;
+      }
     }
 
     if (prev === "FLOWS" && !p.layer && LAYER_WORDS[t]) { p.layer = LAYER_WORDS[t]; continue; }
@@ -157,7 +167,7 @@ export function describe(p: Parsed): string | null {
   if (k.has("UNFAV")) return p.ticker ? `Remove ${p.ticker} from the watchlist` : null;
   if (p.ticker && !p.metric && !p.countries.length && !k.has("NEWS")) return `${p.ticker}: chart and quote`;
   if (k.has("CLEAR")) return "Clear the selection";
-  if (k.has("LAYOUT")) return p.layout ? `Switch to the ${p.layout} layout` : null;
+  if (k.has("LAYOUT")) return p.layout ? `Switch to the ${p.layout} layout` : p.view ? `Switch to your "${p.view}" view` : null;
   if (k.has("OPEN")) return p.panel ? `Open the ${PANELS[p.panel].title} panel` : null;
   if (k.has("POP")) return p.panel ? `Pop ${PANELS[p.panel].title} out into a window` : "Pop the active panel out into a window";
   if (k.has("NEWS")) {
@@ -210,6 +220,7 @@ export function complete(input: string): Completion[] {
   }
   if (prev === "LAYOUT") {
     for (const l of LAYOUTS) if (l.toUpperCase().startsWith(last)) out.push({ insert: l.toUpperCase(), label: l.toUpperCase(), hint: "Layout" });
+    for (const v of listViews()) if (v.name.toUpperCase().startsWith(last)) out.push({ insert: v.name.toUpperCase(), label: v.name.toUpperCase(), hint: "Your view" });
     return out;
   }
   for (const k of KEYWORDS) if (k.startsWith(last) && k !== last) out.push({ insert: k, label: k, hint: "Command" });

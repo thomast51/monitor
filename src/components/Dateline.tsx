@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTick } from "../lib/hooks";
 import { useStore } from "../state/store";
 import { PEN_STATE, PEN_TOGGLE } from "./InkOverlay";
@@ -6,6 +7,88 @@ import { SNAP } from "./Snapshot";
 import { countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
 import { applyLayout, LAYOUTS } from "../workspace/dock";
+import { applyView, deleteView, findView, markCurrent, saveView, useViews } from "../workspace/views";
+
+/** Preset layouts, the user's saved views, and + to save the current one. */
+function Layouts() {
+  const { views, current } = useViews();
+  const [naming, setNaming] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const [name, setName] = useState("");
+  const close = () => {
+    setNaming(false);
+    setName("");
+  };
+  const save = () => {
+    if (!name.trim()) return;
+    saveView(name);
+    close();
+  };
+  const replacing = name.trim() ? findView(name) : undefined;
+  return (
+    <div className="dl-layouts">
+      {LAYOUTS.map((l) => (
+        <button
+          key={l}
+          className={current === l ? "on" : ""}
+          onClick={() => {
+            applyLayout(l);
+            markCurrent(l);
+          }}
+        >
+          {l}
+        </button>
+      ))}
+      {views.map((v) => (
+        <span key={v.name} className={`dl-view${current === v.name ? " on" : ""}`}>
+          <button onClick={() => applyView(v.name)} title={`Switch to your "${v.name}" view`}>
+            {v.name}
+          </button>
+          <button className="dl-view-x" onClick={() => deleteView(v.name)} title={`Delete the "${v.name}" view`}>
+            ×
+          </button>
+        </span>
+      ))}
+      <span className="dl-add">
+        <button ref={addRef} className={naming ? "on" : ""} onClick={() => (naming ? close() : setNaming(true))} title="Save the current arrangement as a view">
+          +
+        </button>
+        {naming && createPortal(
+          // Outside the top bar, which clips (and would scroll to) its contents.
+          <div
+            className="dl-add-pop"
+            style={{
+              top: (addRef.current?.getBoundingClientRect().bottom ?? 30) + 8,
+              right: window.innerWidth - (addRef.current?.getBoundingClientRect().right ?? 0),
+            }}
+          >
+            <input
+              autoFocus
+              value={name}
+              maxLength={24}
+              placeholder="Name this view"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === "Enter") save();
+                if (e.key === "Escape") close();
+              }}
+            />
+            <button onClick={save} disabled={!name.trim()}>
+              {replacing ? "Replace" : "Save"}
+            </button>
+            <p>
+              {replacing
+                ? `Replaces "${replacing.name}" with the current arrangement.`
+                : "Saves the panels as they are now. Kept on this computer."}
+            </p>
+          </div>,
+          document.body,
+        )}
+      </span>
+    </div>
+  );
+}
 
 const CLOCKS: [string, string][] = [
   ["NYC", "America/New_York"],
@@ -70,13 +153,7 @@ export function Dateline() {
           </>
         )}
       </div>
-      <div className="dl-layouts">
-        {LAYOUTS.map((l) => (
-          <button key={l} onClick={() => applyLayout(l)}>
-            {l}
-          </button>
-        ))}
-      </div>
+      <Layouts />
       <PenButton />
       <button className="dl-theme" title="Save this window as a PNG in Pictures\\Monitor (Ctrl+Shift+S)" onClick={() => window.dispatchEvent(new Event(SNAP))}>
         Snap

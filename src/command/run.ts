@@ -1,5 +1,6 @@
 import { useStore } from "../state/store";
 import { applyLayout, openPanel, popOut, popOutActive } from "../workspace/dock";
+import { applyView, markCurrent } from "../workspace/views";
 import type { Parsed } from "./parse";
 import { CHOKEPOINTS } from "../lib/flows";
 
@@ -54,7 +55,14 @@ export function run(p: Parsed) {
     return openPanel("chart");
   }
   if (k.has("CLEAR")) return s.clearSelection();
-  if (k.has("LAYOUT")) return p.layout && applyLayout(p.layout);
+  if (k.has("LAYOUT")) {
+    if (p.view) return void applyView(p.view);
+    if (p.layout) {
+      applyLayout(p.layout);
+      markCurrent(p.layout);
+    }
+    return;
+  }
   if (k.has("OPEN")) return p.panel && openPanel(p.panel);
   if (k.has("POP")) return p.panel ? void popOut(p.panel) : popOutActive();
 

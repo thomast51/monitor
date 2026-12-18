@@ -1,6 +1,6 @@
 // Imperative control of the dock layout, used by the command bar and pop-outs.
 import { useStore } from "../state/store";
-import type { DockviewApi } from "dockview-react";
+import type { DockviewApi, SerializedDockview } from "dockview-react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -201,6 +201,34 @@ export function applyLayout(name: LayoutName) {
     size("workbench", { w: 0.66, h: 0.6 });
     size("globe", { w: 0.4 });
   }
+}
+
+/** The current arrangement, for a custom view. */
+export function snapshotLayout(): SerializedDockview | null {
+  return dock ? dock.toJSON() : null;
+}
+
+/** Restores a saved arrangement. Panels living in their own window stay
+ *  there. Returns false (layout untouched) if it cannot be read. */
+export function applySaved(layout: SerializedDockview): boolean {
+  if (!dock) return false;
+  const before = dock.toJSON();
+  try {
+    dock.fromJSON(layout);
+  } catch (e) {
+    console.error("custom view", e);
+    try {
+      dock.fromJSON(before);
+    } catch {
+      applyLayout("desk");
+    }
+    return false;
+  }
+  for (const kind of poppedOut.keys()) {
+    const p = dock.getPanel(kind);
+    if (p) dock.removePanel(p);
+  }
+  return true;
 }
 
 /** Moves a panel into its own OS window (another monitor, for instance). */
