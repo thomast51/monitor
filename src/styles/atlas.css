@@ -505,7 +505,7 @@ label.check input { accent-color: var(--ink); margin: 0; }
 .swatch-cables { background: #2F5F8A; height: 1px; }
 .swatch-oil { background: #4A3423; }
 .swatch-lng { background: #2F5F8A; }
-.swatch-trade { background: linear-gradient(90deg, #C8361E 50%, #2F6B4F 50%); }
+.swatch-trade { background: linear-gradient(90deg, #F2542D 50%, #1C86EE 50%); }
 
 .layer-menu {
   position: absolute; z-index: 4; top: 44px; right: 12px; min-width: 210px;
@@ -609,7 +609,7 @@ label.check input { accent-color: var(--ink); margin: 0; }
 :root[data-theme="night"] .grid-table tr.selected td { background: rgba(224, 88, 62, 0.14); }
 :root[data-theme="night"] .swatch-oil { background: #D9A441; }
 :root[data-theme="night"] .swatch-lng, :root[data-theme="night"] .swatch-cables { background: #6CB2D6; }
-:root[data-theme="night"] .swatch-trade { background: linear-gradient(90deg, #E0583E 50%, #5FA37F 50%); }
+:root[data-theme="night"] .swatch-trade { background: linear-gradient(90deg, #FF6B3D 50%, #38B6FF 50%); }
 
 /* ---------- Globe live modes ---------- */
 .globe-period { margin-top: 6px; pointer-events: auto; }
@@ -739,3 +739,12 @@ td.down { color: var(--vermilion); }
 .region-legend-title { font: 600 11px var(--cond); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
 .country-head .by-region { margin-left: 14px; }
 .region-legend { left: 14px; right: auto; }
+.trade-key { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--rule); font: 11px var(--sans); color: var(--graphite); }
+.trade-key i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; }
+
+/* ---------- Drag-to-zoom on charts ---------- */
+.echart-inner { user-select: none; }
+.zoom-box { position: absolute; z-index: 4; pointer-events: none; background: rgba(var(--ink-rgb), 0.08); border: 1px dashed var(--vermilion); }
+.kline-box { top: 0; bottom: 0; }
+.zoom-reset { position: absolute; z-index: 5; top: 4px; right: 6px; font: 600 10px var(--cond); text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 7px; background: var(--paper); border: 1px solid var(--ink); color: var(--ink); cursor: pointer; }
+.zoom-reset:hover { background: var(--ink); color: var(--paper); }

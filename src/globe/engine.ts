@@ -106,8 +106,12 @@ export interface PathLine {
   points: [number, number][];
 }
 
+/** Pulses where trade arrives (partners for exports, the country for imports). */
+export interface FlowRing { lat: number; lng: number; color: string; size: number }
+
 const flowState = {
   arcs: [] as Arc[],
+  rings: [] as FlowRing[],
   paths: [] as PathLine[],
   choke: false,
 };
@@ -139,7 +143,7 @@ function applyFlows() {
   g.arcsData(flowState.arcs);
   g.pathsData(flowState.paths);
   const chokes = flowState.choke ? CHOKEPOINTS : [];
-  g.ringsData(chokes);
+  g.ringsData([...chokes, ...flowState.rings]);
   applyHtml();
   requestAnimationFrame(updateLabelVisibility);
 }
@@ -228,6 +232,8 @@ function chokeLabel(c: Chokepoint) {
   return el;
 }
 
+const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports";
+
 function initFlowLayers(globe: GlobeInstance) {
   globe
     .arcStartLat("startLat")
@@ -238,19 +244,28 @@ function initFlowLayers(globe: GlobeInstance) {
       const a = d as Arc;
       const alpha = arcAlpha(a);
       const color = FLOW[a.kind] ?? a.color;
-      return [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
+      // Faint at the source, full at the destination.
+      return isTrade(a) ? [hexToRgba(color, alpha * 0.5), hexToRgba(color, alpha)] : [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
     })
-    .arcStroke((d: object) => 0.18 + 0.75 * (d as Arc).weight)
+    .arcStroke((d: object) => {
+      const a = d as Arc;
+      return isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight;
+    })
     // Height grows with distance but stays close to the surface: the default
     // sends intercontinental arcs far off the globe.
     .arcAltitude((d: object) => {
       const a = d as Arc;
-      return 0.04 + 0.2 * (angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180);
+      const span = angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180;
+      // Exports arc high, imports stay low: the two never sit on each other.
+      if (a.kind === "exports") return 0.08 + 0.42 * span;
+      if (a.kind === "imports") return 0.02 + 0.1 * span;
+      return 0.04 + 0.2 * span;
     })
-    .arcDashLength(0.4)
-    .arcDashGap(0.25)
+    // Trade: short fast dashes read as arrows travelling to the destination.
+    .arcDashLength((d: object) => (isTrade(d as Arc) ? 0.07 : 0.4))
+    .arcDashGap((d: object) => (isTrade(d as Arc) ? 0.035 : 0.25))
     .arcDashInitialGap(() => Math.random())
-    .arcDashAnimateTime((d: object) => 5200 - 2400 * (d as Arc).weight)
+    .arcDashAnimateTime((d: object) => (isTrade(d as Arc) ? 2600 : 5200 - 2400 * (d as Arc).weight))
     .arcsTransitionDuration(0)
     .arcLabel((d: object) => `<div class="globe-tip">${(d as Arc).label}</div>`)
     .pathPoints("points")
@@ -266,8 +281,11 @@ function initFlowLayers(globe: GlobeInstance) {
     .pathLabel((d: object) => `<div class="globe-tip"><div class="tip-name">${(d as PathLine).name}</div></div>`)
     .ringLat("lat")
     .ringLng("lng")
-    .ringColor(() => (t: number) => hexToRgba(VERMILION, 0.9 * (1 - t)))
-    .ringMaxRadius(2.6)
+    .ringColor((d: object) => {
+      const c = (d as FlowRing).color ?? VERMILION;
+      return (t: number) => hexToRgba(c, 0.9 * (1 - t));
+    })
+    .ringMaxRadius((d: object) => (d as FlowRing).size ?? 2.6)
     .ringPropagationSpeed(1.6)
     .ringRepeatPeriod(1700)
     .ringAltitude(BASE_ALT + 0.002)

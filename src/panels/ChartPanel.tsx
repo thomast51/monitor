@@ -241,6 +241,70 @@ export function ChartPanel() {
     });
   };
 
+  // Shift+drag over the candles zooms to that stretch of time (plain drag
+  // keeps panning, as before).
+  const [box, setBox] = useState<{ x0: number; x1: number } | null>(null);
+  const [zoomBase, setZoomBase] = useState<number | null>(null);
+  useEffect(() => {
+    const host = el.current;
+    if (!host) return;
+    const down = (e: MouseEvent | PointerEvent) => {
+      if (!e.shiftKey || e.button !== 0) return;
+      e.stopPropagation();
+      e.preventDefault();
+      if (e.type !== "pointerdown") return;
+      const chart = chartRef.current;
+      if (!chart) return;
+      const r = host.getBoundingClientRect();
+      const x0 = e.clientX - r.left;
+      let x1 = x0;
+      const move = (ev: PointerEvent) => {
+        x1 = Math.max(0, Math.min(r.width, ev.clientX - r.left));
+        setBox({ x0, x1 });
+      };
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        setBox(null);
+        if (Math.abs(x1 - x0) < 8) return;
+        const at = (x: number) => (chart.convertFromPixel([{ x, y: 10 }], { paneId: "candle_pane" }) as { dataIndex?: number }[])[0]?.dataIndex;
+        const n = chart.getDataList().length;
+        let a = at(Math.min(x0, x1)), b = at(Math.max(x0, x1));
+        if (a == null || b == null || !n) return;
+        a = Math.max(0, a);
+        b = Math.min(n - 1, b);
+        if (b - a < 2) return;
+        const width = chart.getSize("candle_pane", "main" as never)?.width ?? r.width;
+        const base = chart.getBarSpace().bar;
+        setZoomBase((z) => z ?? base);
+        const bar = width / (b - a + 1);
+        chart.setBarSpace(bar);
+        chart.scrollToDataIndex(b, 0);
+        // The chart keeps a gap on the right: shift so the box fills the view.
+        const over = chart.getVisibleRange().to - 1 - b;
+        if (over) chart.scrollByDistance(over * bar, 0);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    };
+    // Capture, so the chart's own drag (panning) never sees it.
+    host.addEventListener("pointerdown", down, true);
+    host.addEventListener("mousedown", down, true);
+    return () => {
+      host.removeEventListener("pointerdown", down, true);
+      host.removeEventListener("mousedown", down, true);
+    };
+  }, []);
+  const resetZoom = () => {
+    const chart = chartRef.current;
+    if (chart && zoomBase != null) {
+      chart.setBarSpace(zoomBase);
+      chart.scrollToRealTime(0);
+    }
+    setZoomBase(null);
+  };
+  useEffect(() => setZoomBase(null), [symbol, range]);
+
   const clearDrawings = () => {
     chartRef.current?.removeOverlay();
     drawings.delete(live.current.symbol);
@@ -304,7 +368,13 @@ export function ChartPanel() {
           <button className={magnet ? "on" : ""} title="Magnet: snap points to candle prices" onClick={() => setMagnet(!magnet)}>⊙</button>
           <button title="Delete all drawings on this symbol" onClick={clearDrawings}>⌫</button>
         </div>
-        <div ref={el} className="kline" />
+        <div ref={el} className="kline" title="Shift+drag to zoom on a period" />
+        {box && <div className="zoom-box kline-box" style={{ left: Math.min(box.x0, box.x1) + (el.current?.offsetLeft ?? 0), width: Math.abs(box.x1 - box.x0) }} />}
+        {zoomBase != null && (
+          <button className="zoom-reset" onClick={resetZoom} title="Back to the full range">
+            Reset zoom
+          </button>
+        )}
         {loading && <Loader overlay label={`Loading ${symbol} · ${range.key}…`} />}
       </div>
     </div>

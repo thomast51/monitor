@@ -13,7 +13,7 @@ import { Loader } from "../components/Loader";
 import { useFlowLayers } from "../globe/layers";
 import { onDetailStatus } from "../globe/detail";
 import { RegionOverlay } from "../globe/RegionOverlay";
-import { LAYERS } from "../lib/flows";
+import { FLOW_COLORS, LAYERS } from "../lib/flows";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
   let inside = false;
@@ -258,9 +258,15 @@ export function GlobePanel() {
               <input type="checkbox" checked={layers[l.key]} onChange={() => useStore.getState().setLayer(l.key)} />
               <span className={`swatch swatch-${l.key}`} />
               {l.label}
-              {l.key === "trade" && layers.trade && <em>{focus ? countryName(focus) : "select a country"}</em>}
+              {l.key === "trade" && layers.trade && <em>{focus && selection.includes(focus) ? countryName(focus) : "select a country"}</em>}
             </label>
           ))}
+          {layers.trade && (
+            <div className="trade-key">
+              <span><i style={{ background: FLOW_COLORS.exports }} />Exports: high arcs, out to partners</span>
+              <span><i style={{ background: FLOW_COLORS.imports }} />Imports: low arcs, in to the country</span>
+            </div>
+          )}
           {flowStatus.errors.map((e) => (
             <div key={e} className="err">{e}</div>
           ))}

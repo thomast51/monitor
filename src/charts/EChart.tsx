@@ -50,9 +50,54 @@ function themeName(): string {
 
 type Handlers = Record<string, (p: { data?: unknown }) => void>;
 
+/** Pixels a press must travel before it counts as a zoom drag, not a click. */
+const DRAG_MIN = 6;
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** Axis option list, whether the option gives one axis or several. */
+const axes = (a: unknown): Record<string, unknown>[] => (Array.isArray(a) ? a : a ? [a] : []) as Record<string, unknown>[];
+
+/** Zooms every axis of the first grid to the dragged box. Returns false for
+ *  charts without axes (treemaps, pies). */
+function zoomTo(chart: echarts.ECharts, option: echarts.EChartsOption, b: Box): boolean {
+  const xs = axes(option.xAxis);
+  const ys = axes(option.yAxis);
+  if (!xs.length || !ys.length) return false;
+  const left = Math.min(b.x0, b.x1), right = Math.max(b.x0, b.x1);
+  const top = Math.min(b.y0, b.y1), bottom = Math.max(b.y0, b.y1);
+  // A thin horizontal box zooms the horizontal axis only.
+  const zoomY = bottom - top > 14;
+  const range = (dim: "x" | "y", i: number, p0: number, p1: number, ax: Record<string, unknown>) => {
+    const finder = dim === "x" ? { xAxisIndex: i } : { yAxisIndex: i };
+    const a = chart.convertFromPixel(finder, p0) as unknown as number;
+    const c = chart.convertFromPixel(finder, p1) as unknown as number;
+    if (!Number.isFinite(a) || !Number.isFinite(c)) return {};
+    let lo = Math.min(a, c), hi = Math.max(a, c);
+    if (ax.type === "category") {
+      lo = Math.max(0, Math.round(lo));
+      hi = Math.max(lo, Math.round(hi));
+    } else if (ax.type !== "time") {
+      const d = Math.abs(hi - lo) || Math.abs(hi) || 1;
+      const step = 10 ** Math.floor(Math.log10(d) - 2);
+      lo = Math.floor(lo / step) * step;
+      hi = Math.ceil(hi / step) * step;
+    }
+    return { min: lo, max: hi };
+  };
+  // A horizontal category/value axis can sit on x or y (bar charts lie down).
+  chart.setOption({
+    xAxis: xs.map((ax, i) => range("x", i, left, right, ax)),
+    yAxis: ys.map((ax, i) => (zoomY || ax.type === "category" ? range("y", i, bottom, top, ax) : {})),
+  });
+  return true;
+}
+
 export function EChart({ option, className, onEvents }: { option: echarts.EChartsOption; className?: string; onEvents?: Handlers }) {
   const el = useRef<HTMLDivElement>(null);
   const [chart, setChart] = useState<echarts.ECharts | null>(null);
+  const [box, setBox] = useState<Box | null>(null);
+  const [zoomed, setZoomed] = useState(false);
 
   useEffect(() => {
     if (!chart || !onEvents) return;
@@ -77,12 +122,60 @@ export function EChart({ option, className, onEvents }: { option: echarts.EChart
 
   useEffect(() => {
     chart?.setOption(option, { notMerge: true });
+    setZoomed(false);
   }, [chart, option]);
+
+  const reset = () => {
+    chart?.setOption(option, { notMerge: true });
+    setZoomed(false);
+  };
+
+  // Drag a box over the plot to zoom into it.
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || !chart || !el.current) return;
+    const xs = axes(option.xAxis);
+    if (!xs.length || !axes(option.yAxis).length) return;
+    const r = el.current.getBoundingClientRect();
+    const x0 = e.clientX - r.left, y0 = e.clientY - r.top;
+    if (!chart.containPixel({ gridIndex: 0 }, [x0, y0])) return;
+    let b: Box | null = null;
+    const move = (ev: PointerEvent) => {
+      const x1 = ev.clientX - r.left, y1 = ev.clientY - r.top;
+      if (!b && Math.hypot(x1 - x0, y1 - y0) < DRAG_MIN) return;
+      b = { x0, y0, x1, y1 };
+      setBox(b);
+      chart.dispatchAction({ type: "hideTip" });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setBox(null);
+      if (b && Math.abs(b.x1 - b.x0) > DRAG_MIN && zoomTo(chart, option, b)) setZoomed(true);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 
   return (
     <div className={className ?? "chart"}>
-      <div className="echart-inner">
+      <div className="echart-inner" onPointerDown={onPointerDown} onDoubleClick={zoomed ? reset : undefined}>
         <div ref={el} className="echart-canvas" />
+        {box && (
+          <div
+            className="zoom-box"
+            style={{
+              left: Math.min(box.x0, box.x1),
+              top: Math.min(box.y0, box.y1),
+              width: Math.abs(box.x1 - box.x0),
+              height: Math.abs(box.y1 - box.y0),
+            }}
+          />
+        )}
+        {zoomed && (
+          <button className="zoom-reset" onClick={reset} title="Back to the full chart (or double-click the chart)">
+            Reset zoom
+          </button>
+        )}
       </div>
     </div>
   );

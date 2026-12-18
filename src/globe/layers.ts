@@ -5,7 +5,7 @@ import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
 import { centroid, COMMODITIES, FLOW_COLORS, type Flow } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
-import { refreshArcs, setFlows, type Arc, type PathLine } from "./engine";
+import { refreshArcs, setFlows, type Arc, type FlowRing, type PathLine } from "./engine";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
 const MAX_ARCS = 70;
@@ -28,6 +28,21 @@ function toArc(f: Flow, kind: Arc["kind"], max: number, label: string): Arc | nu
     weight: Math.sqrt(f.value / max),
     label,
   };
+}
+
+/** Moves an arc sideways, to the right of its direction of travel, so the
+ *  two directions of a trade pair run side by side like road traffic. */
+function keepRight(a: Arc, deg: number): Arc {
+  const k = Math.cos((((a.startLat + a.endLat) / 2) * Math.PI) / 180) || 1;
+  let dx = (a.endLng - a.startLng) * k;
+  const dy = a.endLat - a.startLat;
+  if (Math.abs(a.endLng - a.startLng) > 180) dx = -Math.sign(dx) * (360 - Math.abs(a.endLng - a.startLng)) * k;
+  const len = Math.hypot(dx, dy) || 1;
+  // Right-hand normal of (dx, dy) is (dy, -dx).
+  const off = Math.min(deg, len * 0.08);
+  const nLat = (-dx / len) * off;
+  const nLng = ((dy / len) * off) / k;
+  return { ...a, startLat: a.startLat + nLat, endLat: a.endLat + nLat, startLng: a.startLng + nLng, endLng: a.endLng + nLng };
 }
 
 function commodityArcs(key: "oil" | "lng", flows: Flow[]): Arc[] {
@@ -57,7 +72,9 @@ export function useFlowLayers(): LayerStatus {
   const cables = useGeoLayer("cables", layers.cables);
   const oil = useCommodity("oil", layers.oil);
   const lng = useCommodity("lng", layers.lng);
-  const tradeIso = layers.trade ? focus : null;
+  // Trade follows the focused country while it is selected: clearing the
+  // selection removes its flows.
+  const tradeIso = layers.trade && focus && selection.includes(focus) ? focus : null;
   const trade = useTrade(tradeIso);
 
   const paths = useMemo(() => {
@@ -84,19 +101,28 @@ export function useFlowLayers(): LayerStatus {
       for (const p of exports.partners.slice(0, TRADE_PARTNERS)) {
         const a = toArc({ from: tradeIso, to: p.iso3, value: p.value, weight: null, year: exports.year ?? 0 }, "exports", max,
           tip("Exports", tradeIso, p.iso3, p.value, p.share, exports.year));
-        if (a) out.push(a);
+        if (a) out.push(keepRight(a, 0.7));
       }
       for (const p of imports.partners.slice(0, TRADE_PARTNERS)) {
         const a = toArc({ from: p.iso3, to: tradeIso, value: p.value, weight: null, year: imports.year ?? 0 }, "imports", max,
           tip("Imports", p.iso3, tradeIso, p.value, p.share, imports.year));
-        if (a) out.push(a);
+        if (a) out.push(keepRight(a, 0.7));
       }
     }
     return out;
   }, [layers.oil, layers.lng, layers.trade, oil.data, lng.data, trade.data, tradeIso]);
 
   useEffect(() => setFlows({ paths }), [paths]);
-  useEffect(() => setFlows({ arcs }), [arcs]);
+  const rings = useMemo(() => {
+    const out: FlowRing[] = [];
+    for (const a of arcs) {
+      if (a.kind === "exports") out.push({ lat: a.endLat, lng: a.endLng, color: FLOW_COLORS.exports, size: 1.2 + 2.2 * a.weight });
+    }
+    const imp = arcs.find((a) => a.kind === "imports");
+    if (imp) out.push({ lat: imp.endLat, lng: imp.endLng, color: FLOW_COLORS.imports, size: 3.4 });
+    return out;
+  }, [arcs]);
+  useEffect(() => setFlows({ arcs, rings }), [arcs, rings]);
   useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
   useEffect(refreshArcs, [selection]);
 
