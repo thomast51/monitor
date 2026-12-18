@@ -1,37 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import Globe, { type GlobeInstance } from "globe.gl";
-import { DoubleSide, MeshBasicMaterial } from "three";
 import { useStore } from "../state/store";
 import { useIndicator, useSize } from "../lib/hooks";
 import { latest } from "../lib/api";
-import { BY_ISO, FEATURES, countryName, type CountryFeature } from "../lib/countries";
+import { BY_ISO, countryName } from "../lib/countries";
 import { METRICS, metricByCode } from "../lib/metrics";
-import { makeScale, NO_DATA, PAPER, VERMILION } from "../lib/color";
-import { fmtAxis, fmtValue } from "../lib/format";
-
-const OCEAN = "#D6DDD8";
-const STROKE = "rgba(22,21,19,0.55)";
-const SIDE = "#8E877A";
-
-// One material per colour, shared by every country with that colour.
-const materials = new Map<string, MeshBasicMaterial>();
-const mat = (color: string) => {
-  let m = materials.get(color);
-  if (!m) {
-    m = new MeshBasicMaterial({ color, side: DoubleSide });
-    materials.set(color, m);
-  }
-  return m;
-};
-
-const toRad = (d: number) => (d * Math.PI) / 180;
-/** Great-circle angle between two points, in degrees. */
-function angle(lat1: number, lng1: number, lat2: number, lng2: number) {
-  const a =
-    Math.sin(toRad(lat1)) * Math.sin(toRad(lat2)) +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng1 - lng2));
-  return (Math.acos(Math.min(1, Math.max(-1, a))) * 180) / Math.PI;
-}
+import { makeScale, NO_DATA } from "../lib/color";
+import { fmtAxis } from "../lib/format";
+import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from "../globe/engine";
+import { Loader } from "../components/Loader";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
   let inside = false;
@@ -46,7 +22,6 @@ function pointInPolygon(x: number, y: number, pts: [number, number][]) {
 export function GlobePanel() {
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const mountRef = useRef<HTMLDivElement>(null);
-  const globeRef = useRef<GlobeInstance | null>(null);
 
   const metricCode = useStore((s) => s.metric);
   const selection = useStore((s) => s.selection);
@@ -60,6 +35,10 @@ export function GlobePanel() {
   const [spin, setSpin] = useState(false);
   const [path, setPath] = useState<[number, number][] | null>(null);
   const lassoActive = lasso || altHeld;
+
+  // Build progress of the shared globe (only the first time per window).
+  const [built, setBuilt] = useState(() => getEngine().built / getEngine().total);
+  useEffect(() => subscribe(() => setBuilt(getEngine().built / getEngine().total)), []);
 
   // Latest value per country + colour scale.
   const { values, ranks, scale } = useMemo(() => {
@@ -76,89 +55,20 @@ export function GlobePanel() {
     return { values, ranks, scale };
   }, [data, metric?.diverging]);
 
-  // Live values for the globe's accessors, which are created once.
-  const live = useRef({ values, ranks, scale, selection, hover: null as string | null, metric, total: 0 });
-  live.current = { ...live.current, values, ranks, scale, selection, metric, total: values.size };
-
-  const refresh = () => {
-    const g = globeRef.current;
-    if (!g) return;
-    const L = live.current;
-    const iso = (d: object) => (d as CountryFeature).properties.iso3;
-    g.polygonCapMaterial((d: object) => {
-      const i = iso(d);
-      const v = i ? L.values.get(i)?.[1] : undefined;
-      return mat(v == null ? NO_DATA : L.scale.color(v));
-    })
-      .polygonSideMaterial((d: object) => mat(L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE))
-      .polygonStrokeColor((d: object) => (L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
-      .polygonAltitude((d: object) => {
-        const i = iso(d);
-        if (i && L.selection.includes(i)) return 0.028;
-        if (i && i === L.hover) return 0.014;
-        return 0.004;
-      });
-  };
-
-  // Create the globe once per mount.
-  useEffect(() => {
-    const el = mountRef.current;
-    if (!el) return;
-    const g = new Globe(el, { rendererConfig: { antialias: true } })
-      .backgroundColor(PAPER)
-      .showAtmosphere(false)
-      .showGraticules(true)
-      .globeMaterial(new MeshBasicMaterial({ color: OCEAN }))
-      .polygonsData(FEATURES)
-      .polygonCapCurvatureResolution(4)
-      .polygonsTransitionDuration(250)
-      .polygonLabel((d: object) => {
-        const f = d as CountryFeature;
-        const L = live.current;
-        const iso = f.properties.iso3;
-        const v = iso ? L.values.get(iso) : undefined;
-        const rank = iso ? L.ranks.get(iso) : undefined;
-        return `<div class="globe-tip">
-          <div class="tip-name">${f.properties.name}</div>
-          <div class="tip-metric">${L.metric?.label ?? ""}</div>
-          <div class="tip-value">${v ? fmtValue(v[1], L.metric?.unit) : "No data"}${v ? `<span> · ${v[0]}</span>` : ""}</div>
-          ${rank ? `<div class="tip-rank">Rank ${rank} of ${L.total}</div>` : ""}
-        </div>`;
-      })
-      .onPolygonHover((d: object | null) => {
-        live.current.hover = d ? (d as CountryFeature).properties.iso3 : null;
-        el.style.cursor = d ? "pointer" : "grab";
-        refresh();
-      })
-      .onPolygonClick((d: object, ev: MouseEvent) => {
-        const iso = (d as CountryFeature).properties.iso3;
-        if (!iso) return;
-        select(iso, ev.ctrlKey || ev.shiftKey || ev.metaKey ? "toggle" : "replace");
-      })
-      .onGlobeClick(() => clearSelection());
-    g.pointOfView({ lat: 28, lng: 12, altitude: 2.3 });
-    const c = g.controls();
-    c.autoRotateSpeed = 0.35;
-    c.enableDamping = true;
-    globeRef.current = g;
-    refresh();
-    return () => {
-      g._destructor();
-      el.innerHTML = "";
-      globeRef.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Borrow the shared globe while this panel is mounted.
+  useEffect(() => (mountRef.current ? attach(mountRef.current) : undefined), []);
 
   useEffect(() => {
-    if (size.w && size.h) globeRef.current?.width(size.w).height(size.h);
+    if (size.w && size.h) getEngine().globe.width(size.w).height(size.h);
   }, [size]);
 
-  useEffect(refresh, [values, scale, selection]);
+  useEffect(() => {
+    Object.assign(live, { values, ranks, scale, selection, metric, total: values.size });
+    refresh();
+  }, [values, ranks, scale, selection, metric]);
 
   useEffect(() => {
-    const c = globeRef.current?.controls();
-    if (c) c.autoRotate = spin;
+    getEngine().globe.controls().autoRotate = spin;
   }, [spin]);
 
   useEffect(() => {
@@ -166,7 +76,7 @@ export function GlobePanel() {
     const f = BY_ISO.get(flyTarget.iso3);
     if (!f) return;
     const [lng, lat] = f.properties.centroid;
-    globeRef.current?.pointOfView({ lat, lng, altitude: 1.6 }, 1100);
+    getEngine().globe.pointOfView({ lat, lng, altitude: 1.6 }, 1100);
   }, [flyTarget]);
 
   // Holding Alt turns on the lasso temporarily.
@@ -185,8 +95,8 @@ export function GlobePanel() {
   }, []);
 
   const finishLasso = (pts: [number, number][], additive: boolean) => {
-    const g = globeRef.current;
-    if (!g || pts.length < 3) return;
+    const g = getEngine().globe;
+    if (pts.length < 3) return;
     const pov = g.pointOfView();
     const hits: string[] = [];
     for (const [iso, f] of BY_ISO) {
@@ -222,7 +132,9 @@ export function GlobePanel() {
 
   return (
     <div className="globe-panel" ref={wrapRef}>
-      <div ref={mountRef} className="globe-mount" />
+      <div ref={mountRef} className="globe-host" />
+      {built < 1 && <Loader overlay label="Drawing the globe…" progress={built} />}
+      {built >= 1 && loading && <Loader compact label={`Loading ${metric?.label ?? "data"} from the World Bank…`} />}
 
       {lassoActive && (
         <svg
@@ -249,7 +161,6 @@ export function GlobePanel() {
           ))}
         </select>
         <div className="byline">
-          {loading && "Loading World Bank data…"}
           {error && <span className="err">{error}</span>}
           {data && !loading && (
             <>
@@ -266,7 +177,7 @@ export function GlobePanel() {
         <button className={spin ? "on" : ""} onClick={() => setSpin(!spin)} title="Slow rotation">
           Spin
         </button>
-        <button onClick={() => globeRef.current?.pointOfView({ lat: 28, lng: 12, altitude: 2.3 }, 800)}>Reset</button>
+        <button onClick={() => getEngine().globe.pointOfView(HOME_VIEW, 800)}>Reset</button>
         {selection.length > 0 && (
           <button onClick={clearSelection} title="Clear selection">
             Clear {selection.length}

@@ -5,6 +5,7 @@ import { api, type NewsFeed } from "../lib/api";
 import { countryName, newsTerms } from "../lib/countries";
 import { fmtAgo } from "../lib/format";
 import { useTick } from "../lib/hooks";
+import { Loader } from "../components/Loader";
 
 const REFRESH_MS = 5 * 60 * 1000;
 
@@ -84,6 +85,7 @@ export function NewsPanel() {
 
       <div className="scroll">
         {error && <p className="err pad">{error}</p>}
+        {!feed && !error && <Loader label={terms.length ? "Searching the wire…" : "Gathering the wire…"} />}
         {feed && feed.items.length === 0 && <p className="muted pad">No matching stories right now.</p>}
         <ol className="news-list">
           {feed?.items.map((it) => (

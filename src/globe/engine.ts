@@ -1,0 +1,168 @@
+// The globe is expensive to build (filling 241 country shapes on a sphere
+// costs seconds of CPU), so each window keeps ONE instance alive for its
+// whole life. Panels borrow its DOM element when they mount and give it
+// back when they unmount; layout switches never rebuild it.
+//
+// Countries are added in batches across frames, visible side first, so even
+// the first build never freezes the window.
+import Globe, { type GlobeInstance } from "globe.gl";
+import { DoubleSide, MeshBasicMaterial } from "three";
+import { useStore } from "../state/store";
+import { FEATURES, type CountryFeature } from "../lib/countries";
+import { makeScale, NO_DATA, PAPER, VERMILION, type Scale } from "../lib/color";
+import { fmtValue } from "../lib/format";
+import type { Metric } from "../lib/metrics";
+
+const OCEAN = "#D6DDD8";
+const STROKE = "rgba(22,21,19,0.55)";
+const SIDE = "#8E877A";
+/** Degrees between cap fill points: higher is much cheaper to build. */
+const CAP_RESOLUTION = 8;
+const BATCH = 18;
+export const HOME_VIEW = { lat: 28, lng: 12, altitude: 2.3 };
+
+const materials = new Map<string, MeshBasicMaterial>();
+export const mat = (color: string) => {
+  let m = materials.get(color);
+  if (!m) {
+    m = new MeshBasicMaterial({ color, side: DoubleSide });
+    materials.set(color, m);
+  }
+  return m;
+};
+
+/** What the accessors read; panels update it, then call refresh(). */
+export const live = {
+  values: new Map<string, [number, number]>(),
+  ranks: new Map<string, number>(),
+  scale: makeScale([]) as Scale,
+  selection: [] as string[],
+  hover: null as string | null,
+  metric: undefined as Metric | undefined,
+  total: 0,
+};
+
+type Listener = () => void;
+interface Engine {
+  globe: GlobeInstance;
+  el: HTMLDivElement;
+  /** Countries built so far / total. */
+  built: number;
+  total: number;
+  listeners: Set<Listener>;
+}
+let engine: Engine | null = null;
+
+const toRad = (d: number) => (d * Math.PI) / 180;
+/** Great-circle angle between two points, in degrees. */
+export function angle(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const a =
+    Math.sin(toRad(lat1)) * Math.sin(toRad(lat2)) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lng1 - lng2));
+  return (Math.acos(Math.min(1, Math.max(-1, a))) * 180) / Math.PI;
+}
+
+export function refresh() {
+  const g = engine?.globe;
+  if (!g) return;
+  const L = live;
+  const iso = (d: object) => (d as CountryFeature).properties.iso3;
+  g.polygonCapMaterial((d: object) => {
+    const i = iso(d);
+    const v = i ? L.values.get(i)?.[1] : undefined;
+    return mat(v == null ? NO_DATA : L.scale.color(v));
+  })
+    .polygonSideMaterial((d: object) => mat(L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE))
+    .polygonStrokeColor((d: object) => (L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
+    .polygonAltitude((d: object) => {
+      const i = iso(d);
+      if (i && L.selection.includes(i)) return 0.028;
+      if (i && i === L.hover) return 0.014;
+      return 0.004;
+    });
+}
+
+function notify() {
+  engine?.listeners.forEach((l) => l());
+}
+
+function buildProgressively(e: Engine) {
+  // Nearest countries to the opening view first.
+  const order = [...FEATURES].sort((a, b) => {
+    const [la, pa] = [a.properties.centroid[1], a.properties.centroid[0]];
+    const [lb, pb] = [b.properties.centroid[1], b.properties.centroid[0]];
+    return angle(la, pa, HOME_VIEW.lat, HOME_VIEW.lng) - angle(lb, pb, HOME_VIEW.lat, HOME_VIEW.lng);
+  });
+  const step = () => {
+    e.built = Math.min(order.length, e.built + BATCH);
+    e.globe.polygonsData(order.slice(0, e.built));
+    notify();
+    if (e.built < order.length) setTimeout(step, 16);
+  };
+  setTimeout(step, 0);
+}
+
+export function getEngine(): Engine {
+  if (engine) return engine;
+  const el = document.createElement("div");
+  el.className = "globe-mount";
+  const { select, clearSelection } = useStore.getState();
+  const globe = new Globe(el, { rendererConfig: { antialias: true } })
+    .backgroundColor(PAPER)
+    .showAtmosphere(false)
+    .showGraticules(true)
+    .globeMaterial(new MeshBasicMaterial({ color: OCEAN }))
+    .polygonCapCurvatureResolution(CAP_RESOLUTION)
+    .polygonsTransitionDuration(0)
+    .polygonLabel((d: object) => {
+      const f = d as CountryFeature;
+      const iso = f.properties.iso3;
+      const v = iso ? live.values.get(iso) : undefined;
+      const rank = iso ? live.ranks.get(iso) : undefined;
+      return `<div class="globe-tip">
+        <div class="tip-name">${f.properties.name}</div>
+        <div class="tip-metric">${live.metric?.label ?? ""}</div>
+        <div class="tip-value">${v ? fmtValue(v[1], live.metric?.unit) : "No data"}${v ? `<span> · ${v[0]}</span>` : ""}</div>
+        ${rank ? `<div class="tip-rank">Rank ${rank} of ${live.total}</div>` : ""}
+      </div>`;
+    })
+    .onPolygonHover((d: object | null) => {
+      live.hover = d ? (d as CountryFeature).properties.iso3 : null;
+      el.style.cursor = d ? "pointer" : "grab";
+      refresh();
+    })
+    .onPolygonClick((d: object, ev: MouseEvent) => {
+      const iso = (d as CountryFeature).properties.iso3;
+      if (!iso) return;
+      select(iso, ev.ctrlKey || ev.shiftKey || ev.metaKey ? "toggle" : "replace");
+    })
+    .onGlobeClick(() => clearSelection());
+  globe.pointOfView(HOME_VIEW);
+  const c = globe.controls();
+  c.autoRotateSpeed = 0.35;
+  c.enableDamping = true;
+  globe.pauseAnimation(); // resumed when a panel attaches it
+  engine = { globe, el, built: 0, total: FEATURES.length, listeners: new Set() };
+  refresh();
+  buildProgressively(engine);
+  return engine;
+}
+
+/** Puts the globe into a panel's container. Returns the detach function. */
+export function attach(container: HTMLElement): () => void {
+  const e = getEngine();
+  container.appendChild(e.el);
+  e.globe.resumeAnimation();
+  return () => {
+    if (e.el.parentElement === container) {
+      container.removeChild(e.el);
+      e.globe.pauseAnimation();
+    }
+  };
+}
+
+export function subscribe(l: Listener): () => void {
+  const e = getEngine();
+  e.listeners.add(l);
+  return () => e.listeners.delete(l);
+}

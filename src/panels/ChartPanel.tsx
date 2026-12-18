@@ -3,6 +3,7 @@ import { dispose, init, type Chart, type DeepPartial, type KLineData, type Style
 import { useStore } from "../state/store";
 import { changeOf, markets, type QuoteMeta } from "../lib/api";
 import { RANGES, fmtPct, fmtPrice } from "../lib/markets";
+import { Loader } from "../components/Loader";
 
 const INK = "#161513";
 const GRAPHITE = "#5E5A52";
@@ -290,7 +291,6 @@ export function ChartPanel() {
             <button key={n} className={subs.includes(n) ? "on" : ""} onClick={() => toggle(subs, setSubs, n)}>{n}</button>
           ))}
         </div>
-        {loading && <span className="muted">loading…</span>}
         {error && <span className="err">{error}</span>}
       </div>
       <div className="chart-body">
@@ -305,6 +305,7 @@ export function ChartPanel() {
           <button title="Delete all drawings on this symbol" onClick={clearDrawings}>⌫</button>
         </div>
         <div ref={el} className="kline" />
+        {loading && <Loader overlay label={`Loading ${symbol} · ${range.key}…`} />}
       </div>
     </div>
   );

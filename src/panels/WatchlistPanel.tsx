@@ -3,6 +3,7 @@ import { useStore } from "../state/store";
 import { changeOf, markets, type SearchHit, type WatchQuote } from "../lib/api";
 import { fmtPct, fmtPrice } from "../lib/markets";
 import { openPanel } from "../workspace/dock";
+import { Loader } from "../components/Loader";
 
 const REFRESH_MS = 60_000;
 
@@ -101,6 +102,7 @@ export function WatchlistPanel() {
       <div className="toolbar">
         <AddBox />
       </div>
+      {!updated && !error && <Loader overlay label="Fetching quotes…" />}
       <div className="scroll">
         {groups.map((g) => {
           const items = watchlist.filter((w) => w.group === g);

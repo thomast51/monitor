@@ -8,6 +8,7 @@ import { METRICS, metricByCode } from "../lib/metrics";
 import { fmtAxis, fmtValue } from "../lib/format";
 import { SERIES } from "../lib/color";
 import { EChart } from "../charts/EChart";
+import { Loader } from "../components/Loader";
 
 export function ComparePanel() {
   const selection = useStore((s) => s.selection);
@@ -112,10 +113,10 @@ export function ComparePanel() {
         {yearInput(from, (n) => setRange([n, to]), "1960")}
         <span className="muted">–</span>
         {yearInput(to, (n) => setRange([from, n]), "now")}
-        {loading && <span className="muted">loading…</span>}
         {error && <span className="err">{error}</span>}
       </div>
 
+      {loading && <Loader overlay label={`Loading ${metric?.label ?? "data"} from the World Bank…`} />}
       {!selection.length ? (
         <div className="empty">
           <p className="empty-title">Nothing to compare yet</p>

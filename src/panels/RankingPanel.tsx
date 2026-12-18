@@ -6,6 +6,7 @@ import { BY_ISO, countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
 import { fmtValue } from "../lib/format";
 import { makeScale } from "../lib/color";
+import { Loader } from "../components/Loader";
 
 export function RankingPanel() {
   const metricCode = useStore((s) => s.metric);
@@ -40,9 +41,9 @@ export function RankingPanel() {
         <span className="toolbar-title">{metric?.label}</span>
         <input className="filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <button onClick={() => setAsc(!asc)}>{asc ? "Lowest first" : "Highest first"}</button>
-        {loading && <span className="muted">loading…</span>}
         {error && <span className="err">{error}</span>}
       </div>
+      {loading && <Loader overlay label={`Loading ${metric?.label ?? "data"} from the World Bank…`} />}
       <div className="scroll">
         <table className="grid-table dense">
           <thead>

@@ -6,6 +6,7 @@ import { fmtBig, fmtPct, fmtPrice } from "../lib/markets";
 import { countryName, resolveCountry } from "../lib/countries";
 import { fmtAgo } from "../lib/format";
 import { openPanel } from "../workspace/dock";
+import { Loader } from "../components/Loader";
 
 function RangeBar({ label, lo, hi, v }: { label: string; lo: number | null; hi: number | null; v: number | null }) {
   const pos = lo != null && hi != null && v != null && hi > lo ? ((v - lo) / (hi - lo)) * 100 : null;
@@ -135,6 +136,7 @@ export function QuotePanel() {
         </p>
       )}
 
+      {!profile && !profileErr && <Loader compact label="Loading fundamentals…" />}
       {profileErr && <p className="err">Fundamentals unavailable: {profileErr}</p>}
 
       {profile && (profile.sector || profile.summary) && (

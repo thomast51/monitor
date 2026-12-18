@@ -9,6 +9,7 @@ import { PROFILE_CODES, metricByCode } from "../lib/metrics";
 import { fmtAxis, fmtValue } from "../lib/format";
 import { GRAPHITE, INK, VERMILION } from "../lib/color";
 import { EChart } from "../charts/EChart";
+import { Loader } from "../components/Loader";
 
 /** Rank of a country among all countries for an indicator's latest values. */
 function rankOf(d: IndicatorData, iso: string): [number, number] | null {
@@ -143,13 +144,13 @@ export function CountryPanel() {
         <div className="section-title">
           {metric?.label} <span className="muted">· vs world median</span>
         </div>
-        {chart ? <EChart option={chart} className="chart chart-md" /> : <div className="chart chart-md loading">Loading…</div>}
+        {chart ? <EChart option={chart} className="chart chart-md" /> : <div className="chart chart-md"><Loader label={`Loading ${metric?.label ?? "data"}…`} /></div>}
       </section>
 
       <section className="notes">
         <div className="section-title">Notes</div>
         {notesErr && <p className="err">{notesErr}</p>}
-        {!notes && !notesErr && <p className="muted">Loading Wikipedia…</p>}
+        {!notes && !notesErr && <Loader compact label="Loading Wikipedia…" />}
         {notes && (
           <>
             {notes.thumbnail && <img className="notes-img" src={notes.thumbnail} alt="" />}

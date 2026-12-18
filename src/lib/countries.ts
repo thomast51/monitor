@@ -4,6 +4,7 @@ import { geoArea, geoCentroid } from "d3-geo";
 import isoCountries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
 import topo from "world-atlas/countries-50m.json";
+import topoLight from "world-atlas/countries-110m.json";
 import type { Feature, MultiPolygon, Polygon } from "geojson";
 import type { Topology, GeometryCollection } from "topojson-specification";
 
@@ -107,13 +108,29 @@ function mainCentroid(f: Feature<Polygon | MultiPolygon>): [number, number] {
 
 const SPECIAL_IDS: Record<string, string> = { Kosovo: "XKX", Somaliland: "SOM", "N. Cyprus": "CYP" };
 
+type CountriesTopo = Topology<{ countries: GeometryCollection<{ name: string }> }>;
+
+/** Outline points above which the 1:110m shape is used instead of 1:50m.
+ *  Filling a shape on the globe costs roughly points × area, so the dozen
+ *  giants (Canada, Russia, USA, Antarctica…) dominate; coarser outlines are
+ *  invisible at their size but make building the globe ~10× cheaper. */
+const HEAVY_POINTS = 1200;
+const pointCount = (g: Polygon | MultiPolygon) =>
+  g.type === "Polygon" ? g.coordinates.flat().length : g.coordinates.flat(2).length;
+
 function build(): CountryFeature[] {
-  const t = topo as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
+  const t = topo as unknown as CountriesTopo;
+  const tl = topoLight as unknown as CountriesTopo;
   const fc = feature(t, t.objects.countries);
+  const light = new Map(
+    feature(tl, tl.objects.countries).features.map((f) => [f.properties.name, f as Feature<Polygon | MultiPolygon>]),
+  );
   return fc.features.map((f) => {
     const rawName = (f.properties as { name: string }).name;
     const iso3 = f.id != null ? isoCountries.numericToAlpha3(String(f.id)) ?? null : SPECIAL_IDS[rawName] ?? null;
-    const geom = f as Feature<Polygon | MultiPolygon>;
+    const detailed = f as Feature<Polygon | MultiPolygon>;
+    const coarse = light.get(rawName);
+    const geom = coarse && pointCount(detailed.geometry) > HEAVY_POINTS ? coarse : detailed;
     return {
       type: "Feature",
       id: f.id,
