@@ -1,5 +1,5 @@
 // One selection model shared by every panel, in every window (see sync.ts).
-// In memory only: nothing survives a restart, by design.
+// Mostly in memory; a few choices are remembered between launches (below).
 import { create } from "zustand";
 import { DEFAULT_METRIC } from "../lib/metrics";
 import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
@@ -170,6 +170,34 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   removeFavourite: (symbol) => set({ watchlist: get().watchlist.filter((w) => w.symbol !== symbol.toUpperCase()) }),
   setChartRange: (chartRange) => set({ chartRange }),
 }));
+
+// Last session: a few choices are remembered on this computer and restored
+// at the next launch (theme, metric, selection, instrument, favourites).
+const SESSION_KEY = "monitor.session.v1";
+const SESSION_KEYS = ["theme", "metric", "selection", "focus", "symbol", "chartRange", "watchlist"] as const;
+try {
+  const saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null");
+  if (saved && typeof saved === "object") {
+    const patch: Record<string, unknown> = {};
+    for (const k of SESSION_KEYS) if (k in saved && saved[k] != null) patch[k] = saved[k];
+    useStore.setState(patch as Partial<SharedState>);
+  }
+} catch {
+  /* unreadable: start fresh */
+}
+let sessionTimer: number | undefined;
+useStore.subscribe((st) => {
+  window.clearTimeout(sessionTimer);
+  sessionTimer = window.setTimeout(() => {
+    const out: Record<string, unknown> = {};
+    for (const k of SESSION_KEYS) out[k] = st[k];
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(out));
+    } catch {
+      /* storage blocked */
+    }
+  }, 500);
+});
 
 export function pickShared(s: SharedState): SharedState {
   const out = {} as Record<string, unknown>;
