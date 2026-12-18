@@ -119,7 +119,7 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   symbol: "SPY",
   watchlist: DEFAULT_WATCHLIST,
   chartRange: "6M",
-  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: true },
+  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false },
   chokepoint: null,
   flowsTab: "trade",
   theme: "day",
