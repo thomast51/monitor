@@ -720,7 +720,10 @@ td.down { color: var(--vermilion); }
 .globe-head, .globe-tools, .legend, .globe-panel > .loader { z-index: 3; }
 .globe-head .byline, .globe-head .kicker { position: relative; }
 /* The label renderer sets large z-indexes on each label: keep them inside the globe. */
-.globe-host { z-index: 0; isolation: isolate; }
+/* The map-label layer (CSS2D, labels with large inline z-indexes) is
+   sealed in its own stacking context below the panel header and legend.
+   The globe host itself is not: its hover tooltip must rise above them. */
+.globe-host .scene-container > div:not([class]) { z-index: 1; isolation: isolate; }
 .globe-head { background: rgba(var(--paper-rgb), 0.8); padding: 4px 10px 6px 8px; margin: -4px 0 0 -8px; }
 
 /* ---------- Regions ---------- */
