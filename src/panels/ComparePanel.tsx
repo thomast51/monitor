@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useCsv } from "../lib/csvExport";
 import { openPanel } from "../workspace/dock";
 import type { EChartsOption } from "echarts";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { useIndicator } from "../lib/hooks";
 import { latest } from "../lib/api";
 import { countryName } from "../lib/countries";
@@ -13,11 +13,12 @@ import { EChart } from "../charts/EChart";
 import { Loader } from "../components/Loader";
 
 export function ComparePanel() {
+  const store = useStoreApi();
   const selection = useStore((s) => s.selection);
   const metricCode = useStore((s) => s.metric);
   const type = useStore((s) => s.compareType);
   const range = useStore((s) => s.range);
-  const { setCompareType, setRange, setMetric, select } = useStore.getState();
+  const { setCompareType, setRange, setMetric, select } = store.getState();
   const metric = metricByCode(metricCode);
   const { data, loading, error } = useIndicator(metricCode);
 

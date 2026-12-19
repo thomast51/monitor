@@ -1,15 +1,20 @@
 import { useMemo } from "react";
-import { useStore } from "../state/store";
+import { mainStore } from "../state/store";
 import { PanelBoundary } from "../components/PanelBoundary";
 import {
   DockviewReact,
   type DockviewTheme,
+  DockviewDefaultTab,
   type IDockviewHeaderActionsProps,
+  type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from "dockview-react";
+import { PanelShell, useLinkParam } from "./PanelShell";
+import { LinkChip } from "./LinkChip";
+import { AddPanelButton } from "./AddPanelMenu";
 import { isTauri } from "@tauri-apps/api/core";
-import { PANELS, isPanelKind, type PanelKind } from "./panels";
-import { attachDock, popOut } from "./dock";
+import { PANELS, type PanelKind } from "./panels";
+import { attachDock, kindOf, popOut } from "./dock";
 import { restoreLastLayout } from "./views";
 import { exportCsv, useHasCsv } from "../lib/csvExport";
 
@@ -20,42 +25,65 @@ const atlasTheme: DockviewTheme = {
   gap: 0,
 };
 
-function HeaderActions({ activePanel }: IDockviewHeaderActionsProps) {
+function HeaderActions({ activePanel, group }: IDockviewHeaderActionsProps) {
   const id = activePanel?.id ?? null;
-  const csv = useHasCsv(isPanelKind(id) ? id : null);
-  if (!isTauri() || !isPanelKind(id)) return null;
+  const csv = useHasCsv(kindOf(id) ? id : null);
+  if (!id || !kindOf(id)) return <div className="dv-actions"><AddPanelButton group={group} activePanel={activePanel} /></div>;
   return (
     <div className="dv-actions">
+      <AddPanelButton group={group} activePanel={activePanel} />
       {csv && (
         <button className="dv-csv" title="Export this panel's data as CSV (Downloads\\Monitor)" onClick={() => void exportCsv(id)}>
           CSV
         </button>
       )}
-      <button title="Pop out into its own window" onClick={() => void popOut(id)}>
-        ⇱
-      </button>
+      {isTauri() && (
+        <button title="Pop out into its own window" onClick={() => void popOut(id)}>
+          ⇱
+        </button>
+      )}
     </div>
   );
 }
 
 function Themed({ C }: { C: React.FunctionComponent }) {
-  const theme = useStore((s) => s.theme);
+  const theme = mainStore((s) => s.theme);
   return <C key={theme} />;
 }
 
+/** The tab: its title plus the link-group chip. */
+function Tab(props: IDockviewPanelHeaderProps) {
+  const link = useLinkParam(props.api, (props.params as { link?: string })?.link);
+  return (
+    <div className="atlas-tab">
+      <LinkChip panelId={props.api.id} link={link} />
+      <DockviewDefaultTab {...props} />
+    </div>
+  );
+}
+
+/** Dock panel content: re-keyed by link group, so a panel moved to another
+ *  group starts cleanly from that group's state. */
+function Panel({ kind, C, props }: { kind: PanelKind; C: React.FunctionComponent; props: IDockviewPanelProps }) {
+  const link = useLinkParam(props.api, (props.params as { link?: string })?.link);
+  return (
+    <PanelShell key={link} id={props.api.id} kind={kind} link={link}>
+      <PanelBoundary name={kind}>
+        <Themed C={C} />
+      </PanelBoundary>
+    </PanelShell>
+  );
+}
+
 export function Workspace() {
-  const theme = useStore((s) => s.theme);
+  const theme = mainStore((s) => s.theme);
   const components = useMemo(() => {
     const out: Record<string, React.FunctionComponent<IDockviewPanelProps>> = {};
     for (const [kind, def] of Object.entries(PANELS) as [PanelKind, (typeof PANELS)[PanelKind]][]) {
       const C = def.component;
       // Keyed by theme: panels re-mount (and re-read the palette) on a
       // theme switch, while the dock layout itself stays put.
-      out[kind] = () => (
-        <PanelBoundary name={kind}>
-          <Themed C={C} />
-        </PanelBoundary>
-      );
+      out[kind] = (props) => <Panel kind={kind} C={C} props={props} />;
     }
     return out;
   }, []);
@@ -66,6 +94,7 @@ export function Workspace() {
       theme={{ ...atlasTheme, colorScheme: theme === "night" ? "dark" : "light" }}
       components={components}
       rightHeaderActionsComponent={HeaderActions}
+      defaultTabComponent={Tab}
       onReady={(e) => {
         attachDock(e.api);
         restoreLastLayout();

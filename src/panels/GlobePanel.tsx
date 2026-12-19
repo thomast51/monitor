@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCsv } from "../lib/csvExport";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { useSize } from "../lib/hooks";
 import { useGlobeData } from "../globe/modes";
 import { COMMODITY_HS, COUNTRY_ETF, PERIODS } from "../lib/worldMarkets";
@@ -9,7 +9,9 @@ import { BY_ISO, countryName } from "../lib/countries";
 import { METRICS } from "../lib/metrics";
 import { makeScale, NO_DATA, scaleKind } from "../lib/color";
 import { fmtAxis } from "../lib/format";
-import { HOME_VIEW, angle, attach, getEngine, live, refresh, subscribe } from "../globe/engine";
+import { HOME_VIEW, acquireEngine, angle, releaseEngine } from "../globe/engine";
+import { onPanelRemoved, kindOf } from "../workspace/dock";
+import { usePanel } from "../workspace/PanelShell";
 import { Loader } from "../components/Loader";
 import { useFlowLayers } from "../globe/layers";
 import { onDetailStatus } from "../globe/detail";
@@ -27,7 +29,25 @@ function pointInPolygon(x: number, y: number, pts: [number, number][]) {
   return inside;
 }
 
+// A globe closed for good gives its engine back to the pool. (Registered on
+// first mount: the dock module imports this one, so it may not be ready yet.)
+let releasing = false;
+function releaseOnClose() {
+  if (releasing) return;
+  releasing = true;
+  onPanelRemoved((id) => {
+    if (kindOf(id) === "globe") releaseEngine(id);
+  });
+}
+
 export function GlobePanel() {
+  const store = useStoreApi();
+  const panelId = usePanel().id || "globe";
+  const engine = useMemo(() => acquireEngine(panelId), [panelId]);
+  const live = engine.live;
+  // Clicks on this globe select into this panel's link group.
+  engine.store = store;
+  releaseOnClose();
   const [wrapRef, size] = useSize<HTMLDivElement>();
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -36,7 +56,7 @@ export function GlobePanel() {
   const flyTarget = useStore((s) => s.flyTarget);
   // The regions view brings its own legend.
   const regionsOn = useStore((s) => s.regionView.active && !!s.focus);
-  const { setMetric, select, setSelection, clearSelection, setGlobeMode } = useStore.getState();
+  const { setMetric, select, setSelection, clearSelection, setGlobeMode } = store.getState();
   const globeMode = useStore((s) => s.globeMode);
   const marketPeriod = useStore((s) => s.marketPeriod);
   const exposure = useStore((s) => s.exposure);
@@ -52,15 +72,15 @@ export function GlobePanel() {
   const [layersOpen, setLayersOpen] = useState(false);
   const layers = useStore((s) => s.layers);
   const focus = useStore((s) => s.focus);
-  const flowStatus = useFlowLayers();
+  const flowStatus = useFlowLayers(engine);
 
   // Map detail download (first zoom-in only).
   const [detailStatus, setDetailStatus] = useState<string | null>(null);
   useEffect(() => onDetailStatus(setDetailStatus), []);
 
   // Build progress of the shared globe (only the first time per window).
-  const [built, setBuilt] = useState(() => getEngine().built / getEngine().total);
-  useEffect(() => subscribe(() => setBuilt(getEngine().built / getEngine().total)), []);
+  const [built, setBuilt] = useState(() => engine.built / engine.total);
+  useEffect(() => engine.subscribe(() => setBuilt(engine.built / engine.total)), [engine]);
 
   // Latest value per country + colour scale.
   const { ranks, scale } = useMemo(() => {
@@ -80,22 +100,22 @@ export function GlobePanel() {
   }));
 
   // Borrow the shared globe while this panel is mounted.
-  useEffect(() => (mountRef.current ? attach(mountRef.current) : undefined), []);
+  useEffect(() => (mountRef.current ? engine.attach(mountRef.current) : undefined), [engine]);
 
   useEffect(() => {
-    if (size.w && size.h) getEngine().globe.width(size.w).height(size.h);
+    if (size.w && size.h) engine.globe.width(size.w).height(size.h);
   }, [size]);
 
   useEffect(() => {
     Object.assign(live, { values, ranks, scale, selection, metric, total: values.size, notes: gd.notes });
-    refresh();
+    engine.refresh();
   }, [values, ranks, scale, selection, metric, gd.notes]);
 
   // A trade line opens what is traded on that route, in the Flows panel.
   useEffect(() => {
     live.onArcClick = (a) => {
       if (a.kind !== "exports" && a.kind !== "imports") return;
-      const s = useStore.getState();
+      const s = store.getState();
       s.setRoute(a.kind === "exports" ? { reporter: a.from, partner: a.to, flow: "X" } : { reporter: a.to, partner: a.from, flow: "M" });
       s.setFlowsTab("trade");
       openPanel("flows");
@@ -112,7 +132,7 @@ export function GlobePanel() {
         ? (iso: string) => {
             const sym = COUNTRY_ETF[iso];
             if (!sym) return;
-            useStore.getState().setSymbol(sym);
+            store.getState().setSymbol(sym);
             openPanel("chart");
           }
         : null;
@@ -122,19 +142,19 @@ export function GlobePanel() {
   }, [globeMode]);
 
   useEffect(() => {
-    getEngine().globe.controls().autoRotate = spin;
+    engine.globe.controls().autoRotate = spin;
   }, [spin]);
 
   useEffect(() => {
     if (!flyTarget) return;
     if (flyTarget.lat != null && flyTarget.lng != null) {
-      getEngine().globe.pointOfView({ lat: flyTarget.lat, lng: flyTarget.lng, altitude: flyTarget.alt ?? 1.4 }, 1100);
+      engine.globe.pointOfView({ lat: flyTarget.lat, lng: flyTarget.lng, altitude: flyTarget.alt ?? 1.4 }, 1100);
       return;
     }
     const f = flyTarget.iso3 ? BY_ISO.get(flyTarget.iso3) : undefined;
     if (!f) return;
     const [lng, lat] = f.properties.centroid;
-    getEngine().globe.pointOfView({ lat, lng, altitude: 1.6 }, 1100);
+    engine.globe.pointOfView({ lat, lng, altitude: 1.6 }, 1100);
   }, [flyTarget]);
 
   // Holding Alt turns on the lasso temporarily.
@@ -153,7 +173,7 @@ export function GlobePanel() {
   }, []);
 
   const finishLasso = (pts: [number, number][], additive: boolean) => {
-    const g = getEngine().globe;
+    const g = engine.globe;
     if (pts.length < 3) return;
     const pov = g.pointOfView();
     const hits: string[] = [];
@@ -164,7 +184,7 @@ export function GlobePanel() {
       if (pointInPolygon(x, y, pts)) hits.push(iso);
     }
     if (!hits.length) return;
-    setSelection(additive ? [...useStore.getState().selection, ...hits] : hits);
+    setSelection(additive ? [...store.getState().selection, ...hits] : hits);
   };
 
   const onLassoDown = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -188,7 +208,7 @@ export function GlobePanel() {
     return [...out.entries()];
   }, []);
 
-  const dragGhost = useCountryDragOut(wrapRef);
+  const dragGhost = useCountryDragOut(wrapRef, engine);
 
   return (
     <div className="globe-panel" ref={wrapRef}>
@@ -275,7 +295,7 @@ export function GlobePanel() {
         <button className={spin ? "on" : ""} onClick={() => setSpin(!spin)} title="Slow rotation">
           Spin
         </button>
-        <button onClick={() => getEngine().globe.pointOfView(HOME_VIEW, 800)}>Reset</button>
+        <button onClick={() => engine.globe.pointOfView(HOME_VIEW, 800)}>Reset</button>
         <button className={layersOpen ? "on" : ""} onClick={() => setLayersOpen(!layersOpen)} title="Flow layers">
           Layers
         </button>
@@ -291,7 +311,7 @@ export function GlobePanel() {
           <div className="kicker">Flows</div>
           {LAYERS.map((l) => (
             <label key={l.key} title={l.hint}>
-              <input type="checkbox" checked={layers[l.key]} onChange={() => useStore.getState().setLayer(l.key)} />
+              <input type="checkbox" checked={layers[l.key]} onChange={() => store.getState().setLayer(l.key)} />
               <span className={`swatch swatch-${l.key}`} />
               {l.label}
               {l.key === "trade" && layers.trade && <em>{focus && selection.includes(focus) ? countryName(focus) : "select a country"}</em>}
@@ -320,7 +340,7 @@ export function GlobePanel() {
         </div>
       )}
 
-      <RegionOverlay />
+      <RegionOverlay engine={engine} />
       <div className="legend" hidden={regionsOn || globeMode === "none"}>
         <div className="legend-ramp">
           {scale.ramp.map((c, i) => (

@@ -1,41 +1,70 @@
 // Imperative control of the dock layout, used by the command bar and pop-outs.
-import { useStore } from "../state/store";
-import type { DockviewApi, SerializedDockview } from "dockview-react";
+//
+// Panels are instances: the first of a kind has the kind as its id ("globe"),
+// more get "globe~2", "globe~3"… Each carries its link group in its params
+// ({ link: "a" | "b" | "c" | "d" | "p:<id>" }), saved with the layout.
+import { hasScope, isLink, onScopeCreated, pickShared, scopeStore, setTargetStore, type SharedState } from "../state/store";
+import type { DockviewApi, IDockviewPanel, SerializedDockview } from "dockview-react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@tauri-apps/api/core";
 import { PANELS, isPanelKind, type PanelKind } from "./panels";
 
+interface PoppedOut { label: string; kind: PanelKind; link: string }
+
 // Kept across dev hot reloads: a reloaded copy of this module must still
 // drive the dock the workspace attached (otherwise layout buttons go dead).
-const hot = import.meta.hot?.data as { dock?: DockviewApi | null; poppedOut?: Map<PanelKind, string>; spots?: unknown } | undefined;
+const hot = import.meta.hot?.data as { dock?: DockviewApi | null; poppedOut?: Map<string, PoppedOut>; spots?: unknown } | undefined;
 let dock: DockviewApi | null = hot?.dock ?? null;
 const POPIN_EVT = "monitor://popin";
-/** Panels currently living in their own window. */
-const poppedOut: Map<PanelKind, string> = hot?.poppedOut ?? new Map();
+/** Panels currently living in their own window, by panel id. */
+const poppedOut: Map<string, PoppedOut> = hot?.poppedOut ?? new Map();
 if (hot) hot.poppedOut = poppedOut;
 
 export const LAYOUTS = ["desk", "markets", "flows", "wire", "analysis"] as const;
 export type LayoutName = (typeof LAYOUTS)[number];
 
+/** "globe~2" → "globe". */
+export function kindOf(id: string | null | undefined): PanelKind | null {
+  const k = id?.split("~")[0] ?? null;
+  return isPanelKind(k) ? k : null;
+}
+/** A panel's link group (scope id). */
+export const linkOf = (p: IDockviewPanel | null | undefined): string => (p?.params as { link?: string } | undefined)?.link ?? "a";
+
+function newId(kind: PanelKind): string {
+  const used = (id: string) => !!dock?.getPanel(id) || poppedOut.has(id);
+  if (!used(kind)) return kind;
+  let n = 2;
+  while (used(`${kind}~${n}`)) n++;
+  return `${kind}~${n}`;
+}
+const titleOf = (id: string, kind: PanelKind) => {
+  const n = id.split("~")[1];
+  return n ? `${PANELS[kind].title} ${n}` : PANELS[kind].title;
+};
+
+/** The group the active panel belongs to (commands act on it). */
+export const activeScope = () => linkOf(dock?.activePanel);
+setTargetStore(() => scopeStore(activeScope()));
+
 /** Where each panel last sat, so a closed panel can come back to its spot. */
-type Spot = { rect: DOMRect; alone: boolean };
-const spots: Map<PanelKind, Spot> = (hot?.spots as Map<PanelKind, Spot> | undefined) ?? new Map();
+type Spot = { rect: DOMRect; alone: boolean; link: string };
+const spots: Map<string, Spot> = (hot?.spots as Map<string, Spot> | undefined) ?? new Map();
 if (hot) hot.spots = spots;
 function recordSpots() {
   if (!dock) return;
   for (const p of dock.panels) {
-    if (!isPanelKind(p.id)) continue;
     const r = p.group.element.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) spots.set(p.id, { rect: r, alone: p.group.panels.length === 1 });
+    if (r.width > 0 && r.height > 0) spots.set(p.id, { rect: r, alone: p.group.panels.length === 1, link: linkOf(p) });
   }
 }
 
 /** Re-adds a closed panel as its own column or row where it used to be,
  *  sized as before. Returns false when there is no such spot. */
-function restoreSpot(kind: PanelKind): boolean {
-  const spot = spots.get(kind);
+function restoreSpot(id: string, kind: PanelKind): boolean {
+  const spot = spots.get(id);
   if (!dock || !spot?.alone) return false;
   const old = spot.rect;
   // The group that grew into the freed space overlaps it the most.
@@ -53,7 +82,13 @@ function restoreSpot(kind: PanelKind): boolean {
   const direction =
     old.left > r.left + tol ? "right" : old.right < r.right - tol ? "left" : old.top > r.top + tol ? "below" : old.bottom < r.bottom - tol ? "above" : null;
   if (!direction) return false;
-  const panel = dock.addPanel({ id: kind, component: kind, title: PANELS[kind].title, position: { referenceGroup: best.g, direction } });
+  const panel = dock.addPanel({
+    id,
+    component: kind,
+    title: titleOf(id, kind),
+    params: { link: spot.link },
+    position: { referenceGroup: best.g, direction },
+  });
   panel.group.api.setSize(direction === "left" || direction === "right" ? { width: Math.round(old.width) } : { height: Math.round(old.height) });
   return true;
 }
@@ -64,55 +99,139 @@ export function onDockLayout(f: () => void) {
   layoutListeners.add(f);
   return () => layoutListeners.delete(f);
 }
+const changed = () => {
+  for (const f of layoutListeners) f();
+};
+
+const removedListeners = new Set<(id: string) => void>();
+/** A panel left the dock (closed, or cleared by a layout switch). */
+export function onPanelRemoved(f: (id: string) => void) {
+  removedListeners.add(f);
+  return () => removedListeners.delete(f);
+}
+
+/** Makes a panel the active one (a click inside it: commands then act on
+ *  its link group). */
+export function activatePanel(id: string) {
+  const p = dock?.getPanel(id);
+  if (p && dock?.activePanel !== p) p.api.setActive();
+}
+
+const activeListeners = new Set<(scope: string) => void>();
+/** Follows the active panel's link group. */
+export function onActiveScope(f: (scope: string) => void) {
+  activeListeners.add(f);
+  return () => {
+    activeListeners.delete(f);
+  };
+}
+const activeChanged = () => {
+  const s = activeScope();
+  activeListeners.forEach((f) => f(s));
+};
 
 export function attachDock(api: DockviewApi) {
   dock = api;
+  api.onDidActivePanelChange(activeChanged);
+  api.onDidRemovePanel((p) => {
+    // Re-added straight away by layout switches: wait a moment.
+    setTimeout(() => {
+      if (!dock?.getPanel(p.id) && !poppedOut.has(p.id)) removedListeners.forEach((f) => f(p.id));
+    }, 0);
+  });
   api.onDidLayoutChange(() => {
     recordSpots();
-    for (const f of layoutListeners) f();
+    changed();
   });
   if (hot) hot.dock = api;
   if (import.meta.env.DEV) Object.assign(window, { __dock: api, __applyLayout: applyLayout });
 }
 
-export function openPanel(kind: PanelKind) {
+/** Panels of a kind, docked or popped out: [id, link]. */
+function instances(kind: PanelKind): { id: string; link: string; panel?: IDockviewPanel }[] {
+  const out: { id: string; link: string; panel?: IDockviewPanel }[] = [];
+  for (const p of dock?.panels ?? []) if (kindOf(p.id) === kind) out.push({ id: p.id, link: linkOf(p), panel: p });
+  for (const [id, po] of poppedOut) if (po.kind === kind) out.push({ id, link: po.link });
+  return out;
+}
+
+function focus(inst: { id: string; panel?: IDockviewPanel }) {
+  const po = poppedOut.get(inst.id);
+  if (po) void WebviewWindow.getByLabel(po.label).then((w) => w?.setFocus());
+  else inst.panel?.api.setActive();
+}
+
+/**
+ * Shows a panel of this kind in `scope` (default: the active panel's link
+ * group), so it shows what that group shows; a new one joins the group when
+ * it has none. With `loose`, any existing panel of the kind will do.
+ */
+export function openPanel(kind: PanelKind, opts: { scope?: string; loose?: boolean } = {}) {
   if (!dock) return;
-  const label = poppedOut.get(kind);
-  if (label) {
-    void WebviewWindow.getByLabel(label).then((w) => w?.setFocus());
-    return;
-  }
-  const existing = dock.getPanel(kind);
-  if (existing) {
-    existing.api.setActive();
-    return;
-  }
-  if (restoreSpot(kind)) return;
+  const scope = opts.scope ?? activeScope();
+  const all = instances(kind);
+  const found = all.find((i) => i.link === scope) ?? (opts.loose ? all[0] : undefined);
+  if (found) return focus(found);
+  addInstance(kind, { scope });
+}
+
+/** A new panel of this kind (a second globe, say), in `group` or next to a
+ *  related panel, linked to `scope`. */
+export function addInstance(kind: PanelKind, opts: { scope?: string; group?: IDockviewPanel["group"] } = {}) {
+  if (!dock) return null;
+  const scope = opts.scope ?? activeScope();
+  const id = newId(kind);
+  if (!opts.group && restoreSpot(id, kind)) return dock.getPanel(id) ?? null;
   // Open as a tab next to a related panel when one is docked here.
-  const ref = (NEIGHBOURS[kind] ?? []).map((k) => dock!.getPanel(k)).find(Boolean) ?? dock.activePanel;
-  dock.addPanel({
-    id: kind,
+  const ref = opts.group
+    ? undefined
+    : (NEIGHBOURS[kind] ?? []).flatMap((k) => dock!.panels.filter((p) => kindOf(p.id) === k)).sort((a, b) => Number(linkOf(b) === scope) - Number(linkOf(a) === scope))[0] ??
+      dock.activePanel;
+  return dock.addPanel({
+    id,
     component: kind,
-    title: PANELS[kind].title,
-    position: ref ? { referencePanel: ref, direction: "within" } : undefined,
+    title: titleOf(id, kind),
+    params: { link: scope },
+    position: opts.group ? { referenceGroup: opts.group, direction: "within" } : ref ? { referencePanel: ref, direction: "within" } : undefined,
   });
 }
 
-/** Opens (or moves) a panel into the dock group under a screen point,
- *  as a tab there; elsewhere falls back to openPanel. */
-export function openPanelAt(kind: PanelKind, x: number, y: number) {
-  if (!dock || poppedOut.has(kind)) return openPanel(kind);
+/** Opens (or moves) a panel of `scope` into the dock group under a screen
+ *  point, as a tab there; elsewhere falls back to openPanel. */
+export function openPanelAt(kind: PanelKind, x: number, y: number, scope: string = activeScope()) {
+  if (!dock) return;
   const target = document.elementFromPoint(x, y);
   const group = target && dock.groups.find((g) => g.element.contains(target));
-  if (!group) return openPanel(kind);
-  const existing = dock.getPanel(kind);
-  if (existing) {
-    if (existing.group !== group) existing.api.moveTo({ group });
-    existing.api.setActive();
+  if (!group) return openPanel(kind, { scope });
+  const existing = instances(kind).find((i) => i.link === scope);
+  if (existing && !existing.panel) return focus(existing);
+  if (existing?.panel) {
+    if (existing.panel.group !== group) existing.panel.api.moveTo({ group });
+    existing.panel.api.setActive();
     return;
   }
-  dock.addPanel({ id: kind, component: kind, title: PANELS[kind].title, position: { referenceGroup: group, direction: "within" } });
+  addInstance(kind, { scope, group });
 }
+
+/**
+ * Moves a panel to another link group. "unlinked" gives it a private scope,
+ * starting from what it showed, so nothing jumps.
+ */
+export function setPanelLink(panelId: string, link: string | "unlinked") {
+  const p = dock?.getPanel(panelId);
+  if (!p) return;
+  const from = linkOf(p);
+  let to = link;
+  // A new private scope, or a colour not used yet, starts from what the
+  // panel showed, so nothing jumps.
+  if (link === "unlinked") to = `p:${panelId}-${Date.now().toString(36)}`;
+  if (!hasScope(to) || (isLink(to) && !usedScopes().includes(to))) scopeStore(to).setState(pickShared(scopeStore(from).getState()));
+  if (to === from) return;
+  p.api.updateParameters({ link: to });
+  changed();
+  activeChanged();
+}
+export const isPrivate = (link: string) => !isLink(link);
 
 const NEIGHBOURS: Partial<Record<PanelKind, PanelKind[]>> = {
   chart: ["compare", "ranking", "country"],
@@ -144,6 +263,7 @@ export function applyLayout(name: LayoutName) {
       id: kind,
       component: kind,
       title: PANELS[kind].title,
+      params: { link: "a" },
       position: ref && ok(ref) ? { referencePanel: ref, direction: direction ?? "within" } : undefined,
     });
   };
@@ -191,7 +311,7 @@ export function applyLayout(name: LayoutName) {
     size("globe", { w: 0.6 });
     size("flows", { h: 0.62 });
     // Something to look at straight away.
-    const { layers, setLayer } = useStore.getState();
+    const { layers, setLayer } = scopeStore("a").getState();
     if (!layers.oil && !layers.lng && !layers.trade) setLayer("trade", true);
     if (!layers.choke) setLayer("choke", true);
   } else if (name === "wire") {
@@ -214,18 +334,46 @@ export function applyLayout(name: LayoutName) {
   }
 }
 
+/** Saved with a layout: what each group other than Red shows (Red is the
+ *  main session, remembered on its own). */
+type Scoped = SerializedDockview & { scopes?: Record<string, Partial<SharedState>> };
+const TRANSIENT: (keyof SharedState)[] = ["flyTarget", "theme", "watchlist"];
+
 /** The current arrangement, for a custom view. */
 export function snapshotLayout(): SerializedDockview | null {
-  return dock ? dock.toJSON() : null;
+  if (!dock) return null;
+  const out: Scoped = dock.toJSON();
+  const scopes: Record<string, Partial<SharedState>> = {};
+  for (const id of usedScopes()) {
+    if (id === "a") continue;
+    const st = pickShared(scopeStore(id).getState()) as Partial<SharedState>;
+    for (const k of TRANSIENT) delete st[k];
+    scopes[id] = st;
+  }
+  if (Object.keys(scopes).length) out.scopes = scopes;
+  return out;
 }
+
+// A group's settings changing counts as a layout change: views and the last
+// layout save them.
+let scopeTimer: number | undefined;
+onScopeCreated((id, st) => {
+  if (id === "a") return;
+  st.subscribe(() => {
+    window.clearTimeout(scopeTimer);
+    scopeTimer = window.setTimeout(changed, 400);
+  });
+});
 
 /** Restores a saved arrangement. Panels living in their own window stay
  *  there. Returns false (layout untouched) if it cannot be read. */
-export function applySaved(layout: SerializedDockview): boolean {
+export function applySaved(saved: SerializedDockview): boolean {
   if (!dock) return false;
   const before = dock.toJSON();
+  const { scopes, ...layout } = saved as Scoped;
+  for (const [id, st] of Object.entries(scopes ?? {})) if (id !== "a" && st && typeof st === "object") scopeStore(id).setState(st);
   try {
-    dock.fromJSON(layout);
+    dock.fromJSON(layout as SerializedDockview);
   } catch (e) {
     console.error("custom view", e);
     try {
@@ -235,21 +383,31 @@ export function applySaved(layout: SerializedDockview): boolean {
     }
     return false;
   }
-  for (const kind of poppedOut.keys()) {
-    const p = dock.getPanel(kind);
+  for (const id of poppedOut.keys()) {
+    const p = dock.getPanel(id);
     if (p) dock.removePanel(p);
   }
   return true;
 }
 
+/** Link groups used by the docked and popped-out panels. */
+export function usedScopes(): string[] {
+  const s = new Set<string>((dock?.panels ?? []).map(linkOf));
+  for (const po of poppedOut.values()) s.add(po.link);
+  return [...s];
+}
+
 /** Moves a panel into its own OS window (another monitor, for instance). */
-export async function popOut(kind: PanelKind) {
-  if (!dock || !isTauri()) return;
-  const panel = dock.getPanel(kind);
-  const label = `popout-${kind}-${Date.now()}`;
+export async function popOut(id: string) {
+  const kind = kindOf(id);
+  if (!dock || !isTauri() || !kind) return;
+  const panel = dock.getPanel(id);
+  const link = linkOf(panel);
+  const label = `popout-${id.replace("~", "-")}-${Date.now()}`;
+  const q = new URLSearchParams({ popout: kind, id, link });
   const win = new WebviewWindow(label, {
-    url: `/?popout=${kind}`,
-    title: `${PANELS[kind].title} — Monitor`,
+    url: `/?${q}`,
+    title: `${titleOf(id, kind)} — Monitor`,
     width: 1000,
     height: 720,
     backgroundColor: "#F2ECE1",
@@ -260,31 +418,34 @@ export async function popOut(kind: PanelKind) {
     void win.once("tauri://created", () => resolve());
     void win.once("tauri://error", (e) => reject(e.payload));
   });
-  poppedOut.set(kind, label);
+  poppedOut.set(id, { label, kind, link });
   if (panel) dock.removePanel(panel);
 }
 
 export function popOutActive() {
-  const id = dock?.activePanel?.id ?? null;
-  if (isPanelKind(id)) void popOut(id);
+  const id = dock?.activePanel?.id;
+  if (id) void popOut(id);
 }
 
 /** Main window: re-dock a panel when its pop-out window is closed. */
 export async function listenForPopIn() {
   if (!isTauri()) return;
-  await listen<{ kind: string }>(POPIN_EVT, (e) => {
-    const kind = e.payload.kind;
-    if (!isPanelKind(kind)) return;
-    poppedOut.delete(kind);
-    openPanel(kind);
+  await listen<{ id: string; kind: string; link: string }>(POPIN_EVT, (e) => {
+    const { id, kind, link } = e.payload;
+    if (!isPanelKind(kind) || !dock) return;
+    poppedOut.delete(id);
+    if (dock.getPanel(id)) return;
+    if (restoreSpot(id, kind)) return;
+    const ref = dock.activePanel;
+    dock.addPanel({ id, component: kind, title: titleOf(id, kind), params: { link }, position: ref ? { referencePanel: ref, direction: "within" } : undefined });
   });
 }
 
 /** Pop-out window: tell the main window when we close. */
-export async function announcePopInOnClose(kind: PanelKind) {
+export async function announcePopInOnClose(id: string, kind: PanelKind, link: string) {
   if (!isTauri()) return;
   const w = getCurrentWindow();
   await w.onCloseRequested(async () => {
-    await emit(POPIN_EVT, { kind });
+    await emit(POPIN_EVT, { id, kind, link });
   });
 }

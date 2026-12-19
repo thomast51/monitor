@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCsv } from "../lib/csvExport";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { changeOf, markets, type SearchHit, type WatchQuote } from "../lib/api";
 import { fmtPct, fmtPrice } from "../lib/markets";
 import { openPanel } from "../workspace/dock";
@@ -26,10 +26,11 @@ export function Sparkline({ values, base, w = 72, h = 20 }: { values: number[]; 
 }
 
 function AddBox() {
+  const store = useStoreApi();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const timer = useRef<number>(0);
-  const { addFavourite, setSymbol } = useStore.getState();
+  const { addFavourite, setSymbol } = store.getState();
 
   useEffect(() => {
     window.clearTimeout(timer.current);
@@ -71,9 +72,10 @@ function AddBox() {
 }
 
 export function WatchlistPanel() {
+  const store = useStoreApi();
   const watchlist = useStore((s) => s.watchlist);
   const active = useStore((s) => s.symbol);
-  const { setSymbol, removeFavourite } = useStore.getState();
+  const { setSymbol, removeFavourite } = store.getState();
   const [quotes, setQuotes] = useState<Record<string, WatchQuote>>({});
   const [updated, setUpdated] = useState(0);
   const [error, setError] = useState<string | null>(null);

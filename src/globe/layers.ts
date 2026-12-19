@@ -5,7 +5,7 @@ import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
 import { centroid, COMMODITIES, FLOW_COLORS, type Flow } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
-import { refreshArcs, setFlows, type Arc, type FlowRing, type PathLine } from "./engine";
+import type { Arc, Engine, FlowRing, PathLine } from "./engine";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
 const MAX_ARCS = 70;
@@ -63,7 +63,8 @@ export interface LayerStatus {
   errors: string[];
 }
 
-export function useFlowLayers(): LayerStatus {
+export function useFlowLayers(engine: Engine): LayerStatus {
+  const { setFlows, refreshArcs } = engine;
   const layers = useStore((s) => s.layers);
   const focus = useStore((s) => s.focus);
   const selection = useStore((s) => s.selection);
@@ -112,8 +113,8 @@ export function useFlowLayers(): LayerStatus {
     return out;
   }, [layers.oil, layers.lng, layers.trade, oil.data, lng.data, trade.data, tradeIso]);
 
-  useEffect(() => setFlows({ paths }), [paths]);
-  useEffect(() => setFlows({ arcs }), [arcs]);
+  useEffect(() => setFlows({ paths }), [paths, setFlows]);
+  useEffect(() => setFlows({ arcs }), [arcs, setFlows]);
   // While a country's trade loads, a ring pulses on it: the wait is visible
   // where the flows will appear.
   const tradeLoading = !!tradeIso && trade.loading;
@@ -123,7 +124,7 @@ export function useFlowLayers(): LayerStatus {
     setFlows({ rings });
   }, [tradeLoading, tradeIso]);
   useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
-  useEffect(refreshArcs, [selection]);
+  useEffect(refreshArcs, [selection, refreshArcs]);
 
   const loading: string[] = [];
   const errors: string[] = [];

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { changeOf, markets, type MarketNews, type Profile, type QuoteMeta } from "../lib/api";
 import { fmtBig, fmtPct, fmtPrice } from "../lib/markets";
 import { countryName, resolveCountry } from "../lib/countries";
@@ -25,9 +25,10 @@ const date = (ms: number | null | undefined) =>
   ms ? new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 export function QuotePanel() {
+  const store = useStoreApi();
   const symbol = useStore((s) => s.symbol);
   const watchlist = useStore((s) => s.watchlist);
-  const { addFavourite, removeFavourite, setSelection, setFocus, flyTo } = useStore.getState();
+  const { addFavourite, removeFavourite, setSelection, setFocus, flyTo } = store.getState();
   const [meta, setMeta] = useState<QuoteMeta | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileErr, setProfileErr] = useState<string | null>(null);

@@ -3,7 +3,7 @@
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { PERIODS, worldApi, type Perf } from "../lib/worldMarkets";
 import * as C from "../lib/color";
 import { EChart } from "../charts/EChart";
@@ -85,6 +85,7 @@ function inkOn(hex: string) {
 const pct = (v: number | undefined) => (v == null ? "–" : `${v >= 0 ? "+" : ""}${v.toFixed(2)}%`);
 
 export function SectorsPanel() {
+  const store = useStoreApi();
   const period = useStore((s) => s.marketPeriod);
   const setPeriod = useStore((s) => s.setMarketPeriod);
   const [data, setData] = useState<Map<string, Perf> | null>(null);
@@ -121,7 +122,7 @@ export function SectorsPanel() {
   }, [data, period]);
 
   const open = (sym: string) => {
-    useStore.getState().setSymbol(sym);
+    store.getState().setSymbol(sym);
     openPanel("chart");
   };
 

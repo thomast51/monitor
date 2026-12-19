@@ -31,24 +31,6 @@ const fwd = new Vector3();
 const up = new Vector3();
 const side = new Vector3();
 const basis = new Matrix4();
-let group: Group | null = null;
-let runners: Runner[] = [];
-let raf = 0;
-/** Size factor from the camera's zoom (thinner when close). */
-let zoomScale = 1;
-/** Arc under the pointer: only its arrows and dot stay visible. */
-let focus: number | null = null;
-let marks: { arc: number; mesh: Mesh }[] = [];
-
-export function setArrowZoom(k: number) {
-  zoomScale = k;
-  for (const m of marks) m.mesh.scale.setScalar(k);
-}
-export function setArrowFocus(arc: number | null) {
-  focus = arc;
-  for (const r of runners) r.mesh.visible = focus == null || r.arc === focus;
-  for (const m of marks) m.mesh.visible = focus == null || m.arc === focus;
-}
 const geometries = new Map<number, ShapeGeometry>();
 const dots = new Map<number, CircleGeometry>();
 function dot(radius: number) {
@@ -125,58 +107,95 @@ function arcCurve(g: GlobeInstance, a: ArrowArc) {
   return new CubicBezierCurve3(v(a.startLng, a.startLat, 0), v(m1[0], m1[1], cp), v(m2[0], m2[1], cp), v(a.endLng, a.endLat, 0));
 }
 
-function tick(now: number) {
-  raf = 0;
-  if (!runners.length) return;
-  for (const r of runners) {
-    // Stop just short of the end, where the head would sink into the ground.
-    const t = 0.03 + 0.92 * ((now / r.period + r.phase) % 1);
-    const p = r.curve.getPointAt(t);
-    r.mesh.position.copy(p);
-    // Lie flat, parallel to the ground below, pointing the way the arc
-    // travels: reads as an arrow from above even where the arc climbs.
-    up.copy(p).normalize();
-    r.curve.getTangentAt(t, fwd);
-    fwd.addScaledVector(up, -fwd.dot(up)).normalize();
-    side.crossVectors(up, fwd);
-    r.mesh.quaternion.setFromRotationMatrix(basis.makeBasis(fwd, side, up));
-    r.mesh.scale.setScalar(zoomScale);
-  }
-  raf = requestAnimationFrame(tick);
+export interface Arrows {
+  set(arcs: ArrowArc[]): void;
+  /** Size factor from the camera's zoom (thinner when close). */
+  zoom(k: number): void;
+  /** Arc under the pointer: only its arrows and dot stay visible. */
+  focus(arc: number | null): void;
+  /** Pauses (false) or resumes the animation. */
+  run(on: boolean): void;
 }
 
-/** Replaces the travelling arrowheads. */
-export function setArrows(g: GlobeInstance, arcs: ArrowArc[]) {
-  if (!group) {
-    group = new Group();
-    group.renderOrder = 3;
-    g.scene().add(group);
-  }
-  group.clear();
-  runners = [];
-  marks = [];
-  for (const [ai, a] of arcs.entries()) {
-    const curve = arcCurve(g, a);
-    const length = curve.getLength();
-    // Constant speed (about 14 globe units a second), a head every ~45 units.
-    const count = Math.max(1, Math.min(4, Math.round(length / 45)));
-    const period = Math.max(3500, (length / 14) * 1000);
-    const geo = head(2.4 + a.stroke * 1.8);
-    const seed = Math.random();
-    // A dot where the flow lands, lying flat on the ground.
-    const end = curve.getPoint(1);
-    const mark = new Mesh(dot(0.5 + a.stroke * 0.9), material(a.color));
-    mark.position.copy(end).multiplyScalar(1.0015);
-    mark.lookAt(end.clone().multiplyScalar(2));
-    mark.scale.setScalar(zoomScale);
-    group.add(mark);
-    marks.push({ arc: ai, mesh: mark });
-    for (let i = 0; i < count; i++) {
-      const mesh = new Mesh(geo, material(a.color));
-      group.add(mesh);
-      runners.push({ arc: ai, curve, mesh, phase: seed + i / count, period });
+/** The travelling arrowheads of one globe. */
+export function createArrows(g: GlobeInstance): Arrows {
+  let group: Group | null = null;
+  let runners: Runner[] = [];
+  let raf = 0;
+  let zoomScale = 1;
+  let focusArc: number | null = null;
+  let marks: { arc: number; mesh: Mesh }[] = [];
+  let running = true;
+
+  const zoom = (k: number) => {
+    zoomScale = k;
+    for (const m of marks) m.mesh.scale.setScalar(k);
+  };
+  const focus = (arc: number | null) => {
+    focusArc = arc;
+    for (const r of runners) r.mesh.visible = focusArc == null || r.arc === focusArc;
+    for (const m of marks) m.mesh.visible = focusArc == null || m.arc === focusArc;
+  };
+
+  function tick(now: number) {
+    raf = 0;
+    if (!runners.length || !running) return;
+    for (const r of runners) {
+      // Stop just short of the end, where the head would sink into the ground.
+      const t = 0.03 + 0.92 * ((now / r.period + r.phase) % 1);
+      const p = r.curve.getPointAt(t);
+      r.mesh.position.copy(p);
+      // Lie flat, parallel to the ground below, pointing the way the arc
+      // travels: reads as an arrow from above even where the arc climbs.
+      up.copy(p).normalize();
+      r.curve.getTangentAt(t, fwd);
+      fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+      side.crossVectors(up, fwd);
+      r.mesh.quaternion.setFromRotationMatrix(basis.makeBasis(fwd, side, up));
+      r.mesh.scale.setScalar(zoomScale);
     }
+    raf = requestAnimationFrame(tick);
   }
-  setArrowFocus(null);
-  if (runners.length && !raf) raf = requestAnimationFrame(tick);
+
+  /** Replaces the travelling arrowheads. */
+  function set(arcs: ArrowArc[]) {
+    if (!group) {
+      group = new Group();
+      group.renderOrder = 3;
+      g.scene().add(group);
+    }
+    group.clear();
+    runners = [];
+    marks = [];
+    for (const [ai, a] of arcs.entries()) {
+      const curve = arcCurve(g, a);
+      const length = curve.getLength();
+      // Constant speed (about 14 globe units a second), a head every ~45 units.
+      const count = Math.max(1, Math.min(4, Math.round(length / 45)));
+      const period = Math.max(3500, (length / 14) * 1000);
+      const geo = head(2.4 + a.stroke * 1.8);
+      const seed = Math.random();
+      // A dot where the flow lands, lying flat on the ground.
+      const end = curve.getPoint(1);
+      const mark = new Mesh(dot(0.5 + a.stroke * 0.9), material(a.color));
+      mark.position.copy(end).multiplyScalar(1.0015);
+      mark.lookAt(end.clone().multiplyScalar(2));
+      mark.scale.setScalar(zoomScale);
+      group.add(mark);
+      marks.push({ arc: ai, mesh: mark });
+      for (let i = 0; i < count; i++) {
+        const mesh = new Mesh(geo, material(a.color));
+        group.add(mesh);
+        runners.push({ arc: ai, curve, mesh, phase: seed + i / count, period });
+      }
+    }
+    focus(null);
+    if (runners.length && !raf && running) raf = requestAnimationFrame(tick);
+  }
+
+  const run = (on: boolean) => {
+    running = on;
+    if (on && runners.length && !raf) raf = requestAnimationFrame(tick);
+  };
+  return { set, zoom, focus, run };
 }

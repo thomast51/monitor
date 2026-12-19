@@ -2,7 +2,7 @@
 // next earnings of the stocks in the watchlist.
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { markets } from "../lib/api";
 import { worldApi, type CalEvent } from "../lib/worldMarkets";
 import { openPanel } from "../workspace/dock";
@@ -65,6 +65,7 @@ function useEarnings(): { events: CalEvent[]; loading: boolean } {
 }
 
 export function CalendarPanel() {
+  const store = useStoreApi();
   const [cal, setCal] = useState<{ events: CalEvent[]; errors: string[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -104,7 +105,7 @@ export function CalendarPanel() {
 
   const openEarnings = (e: CalEvent) => {
     if (e.kind !== "earnings") return;
-    useStore.getState().setSymbol(e.title.split(" ")[0]);
+    store.getState().setSymbol(e.title.split(" ")[0]);
     openPanel("quote");
   };
 

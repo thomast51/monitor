@@ -1,6 +1,11 @@
-// One selection model shared by every panel, in every window (see sync.ts).
-// Mostly in memory; a few choices are remembered between launches (below).
-import { create } from "zustand";
+// Panel state, per link group. Each colour group (and each unlinked panel)
+// has its own store of the same shape; a panel reads the store of its group
+// through ScopeContext, so panels of one colour stay in step and the others
+// are independent. Theme and watchlist are app-wide: kept equal in every
+// store. Stores are mirrored across windows (see sync.ts). Mostly in memory;
+// group A's main choices are remembered between launches (below).
+import { createContext, useContext } from "react";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { DEFAULT_METRIC } from "../lib/metrics";
 import { DEFAULT_WATCHLIST, type Instrument } from "../lib/markets";
 import type { LayerKey, Route } from "../lib/flows";
@@ -111,7 +116,10 @@ export const SHARED_KEYS: (keyof SharedState)[] = [
   "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route",
 ];
 
-export const useStore = create<SharedState & Actions>((set, get) => ({
+export type AppStore = UseBoundStore<StoreApi<SharedState & Actions>>;
+
+function createScopeStore(): AppStore {
+  return create<SharedState & Actions>((set, get) => ({
   metric: DEFAULT_METRIC,
   selection: [],
   focus: null,
@@ -176,6 +184,73 @@ export const useStore = create<SharedState & Actions>((set, get) => ({
   setChartRange: (chartRange) => set({ chartRange }),
   setRoute: (route) => set({ route }),
 }));
+}
+
+
+// ---------- Link groups ----------
+
+/** Colour groups; an unlinked panel has a private scope "p:<id>". */
+export const LINKS = ["a", "b", "c", "d"] as const;
+export type LinkId = (typeof LINKS)[number];
+export const isLink = (id: string): id is LinkId => (LINKS as readonly string[]).includes(id);
+/** Same in every store, whichever panel changes them. */
+export const APP_KEYS = ["theme", "watchlist"] as const;
+
+/** Group A: the default group, and the store of code outside panels. */
+export const mainStore = createScopeStore();
+const stores = new Map<string, AppStore>([["a", mainStore]]);
+const createdListeners = new Set<(id: string, store: AppStore) => void>();
+export function onScopeCreated(f: (id: string, store: AppStore) => void) {
+  createdListeners.add(f);
+  for (const [id, st] of stores) f(id, st);
+  return () => createdListeners.delete(f);
+}
+function shareAppKeys(st: AppStore) {
+  st.subscribe((s, prev) => {
+    for (const k of APP_KEYS) {
+      if (s[k] === prev[k]) continue;
+      for (const other of stores.values()) if (other !== st && other.getState()[k] !== s[k]) other.setState({ [k]: s[k] });
+    }
+  });
+}
+shareAppKeys(mainStore);
+
+/** The store of a scope, created on first use (from `seed`, else defaults). */
+export function scopeStore(id: string, seed?: Partial<SharedState>): AppStore {
+  let st = stores.get(id);
+  if (st) return st;
+  st = createScopeStore();
+  const app: Record<string, unknown> = {};
+  for (const k of APP_KEYS) app[k] = mainStore.getState()[k];
+  st.setState({ ...(seed ?? {}), ...app } as Partial<SharedState>);
+  stores.set(id, st);
+  shareAppKeys(st);
+  for (const f of createdListeners) f(id, st);
+  return st;
+}
+export const allScopes = () => [...stores.keys()];
+export const hasScope = (id: string) => stores.has(id);
+
+export const ScopeContext = createContext<{ id: string; store: AppStore }>({ id: "a", store: mainStore });
+/** The panel's store (its link group's). */
+export const useStoreApi = () => useContext(ScopeContext).store;
+export const useScopeId = () => useContext(ScopeContext).id;
+
+/** Outside panels (commands, top bar), the store of the active panel's group. */
+let target: () => AppStore = () => mainStore;
+export function setTargetStore(f: () => AppStore) {
+  target = f;
+}
+export const targetStore = () => target();
+
+/** Reads the panel's store in components; `useStore.getState()` and friends
+ *  act on the active panel's group (or the store the caller passes). */
+export function useStore<T>(selector: (s: SharedState & Actions) => T): T {
+  return useContext(ScopeContext).store(selector);
+}
+useStore.getState = () => target().getState();
+useStore.setState = (patch: Partial<SharedState>) => target().setState(patch);
+useStore.subscribe = (f: (s: SharedState & Actions, prev: SharedState & Actions) => void) => target().subscribe(f);
 
 // Last session: a few choices are remembered on this computer and restored
 // at the next launch (theme, metric, selection, instrument, favourites).
@@ -186,13 +261,13 @@ try {
   if (saved && typeof saved === "object") {
     const patch: Record<string, unknown> = {};
     for (const k of SESSION_KEYS) if (k in saved && saved[k] != null) patch[k] = saved[k];
-    useStore.setState(patch as Partial<SharedState>);
+    mainStore.setState(patch as Partial<SharedState>);
   }
 } catch {
   /* unreadable: start fresh */
 }
 let sessionTimer: number | undefined;
-useStore.subscribe((st) => {
+mainStore.subscribe((st) => {
   window.clearTimeout(sessionTimer);
   sessionTimer = window.setTimeout(() => {
     const out: Record<string, unknown> = {};
@@ -212,4 +287,4 @@ export function pickShared(s: SharedState): SharedState {
 }
 
 // Dev only: lets the debugging scripts drive the real store instance.
-if (import.meta.env.DEV) (window as unknown as { __store: typeof useStore }).__store = useStore;
+if (import.meta.env.DEV) Object.assign(window, { __store: mainStore, __scopeStore: scopeStore });

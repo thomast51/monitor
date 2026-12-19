@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCsv } from "../lib/csvExport";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { useStore, type NewsCategory } from "../state/store";
+import { useStore, type NewsCategory, useStoreApi } from "../state/store";
 import { api, type NewsFeed } from "../lib/api";
 import { countryName, newsTerms } from "../lib/countries";
 import { fmtAgo } from "../lib/format";
@@ -20,10 +20,11 @@ function clock(ms: number) {
 }
 
 export function NewsPanel() {
+  const store = useStoreApi();
   const selection = useStore((s) => s.selection);
   const category = useStore((s) => s.newsCategory);
   const follow = useStore((s) => s.newsFollowSelection);
-  const { setNewsCategory, setNewsFollowSelection } = useStore.getState();
+  const { setNewsCategory, setNewsFollowSelection } = store.getState();
   const now = useTick(30_000);
 
   const filterIsos = follow ? selection.slice(0, 6) : [];

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { EChartsOption } from "echarts";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { useIndicator, useIndicators } from "../lib/hooks";
 import { api, latest, type IndicatorData, type Notes } from "../lib/api";
 import { BY_ISO, GROUPS, countryName, wikiTitle } from "../lib/countries";
@@ -45,6 +45,7 @@ function medianByYear(d: IndicatorData): Map<number, number> {
 }
 
 export function CountryPanel() {
+  const store = useStoreApi();
   const focus = useStore((s) => s.focus);
   const metricCode = useStore((s) => s.metric);
   const range = useStore((s) => s.range);
@@ -116,7 +117,7 @@ export function CountryPanel() {
           <span>{countryName(focus)}</span>
           {notes?.thumbnail && <img className="country-flag" src={notes.thumbnail} alt="" />}
         </h1>
-        <button className="link" onClick={() => useStore.getState().flyTo(focus)}>
+        <button className="link" onClick={() => store.getState().flyTo(focus)}>
           Locate on globe
         </button>
         <button className="link by-region" onClick={() => openPanel("regions")}>
@@ -134,7 +135,7 @@ export function CountryPanel() {
             <div
               key={code}
               className={"figure" + (code === metricCode ? " active" : "")}
-              onClick={() => useStore.getState().setMetric(code)}
+              onClick={() => store.getState().setMetric(code)}
               title="Show this metric on the globe"
             >
               <div className="fig-label">{m?.label}</div>

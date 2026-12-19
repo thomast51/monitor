@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { useIndicator } from "../lib/hooks";
 import { latest } from "../lib/api";
 import { BY_ISO, countryName } from "../lib/countries";
@@ -10,9 +10,10 @@ import { Loader } from "../components/Loader";
 import { useCsv } from "../lib/csvExport";
 
 export function RankingPanel() {
+  const store = useStoreApi();
   const metricCode = useStore((s) => s.metric);
   const selection = useStore((s) => s.selection);
-  const { select } = useStore.getState();
+  const { select } = store.getState();
   const metric = metricByCode(metricCode);
   const { data, loading, error } = useIndicator(metricCode);
   const [filter, setFilter] = useState("");

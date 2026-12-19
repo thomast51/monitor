@@ -25,6 +25,8 @@ The first build made after both steps is the one to install by hand; from then o
 
 ## Use
 
+- **Dashboards**: every tab is its own panel, and you can open several of the same kind (two globes, three charts…) with the **+** in any tab bar. The coloured dot in each tab is its **link group**: panels of the same colour (Red, Blue, Green, Gold) share their selection, metric, years, instrument, layers and so on; click the dot to move a panel to another colour, or to **Unlinked** so it keeps its own. New panels join Red, so everything works as before until you change it. Panels opened from a panel (a trade route from a globe, say) join its colour; the top bar and the command bar act on the active panel's colour. Saved views and the last layout keep each colour's settings (Red is the main session, remembered on its own).
+
 - **?** (or Help in the top bar, or `HELP`): shortcuts and mouse gestures. **Settings** in the top bar (or `SETTINGS`, `SOURCES`, `ABOUT`): the UN Comtrade key, the data sources with their licences, and the version and updates.
 - **Ctrl+K** (or `/`): command bar. Examples:
   - `GDP FRA DEU ITA 2000-`

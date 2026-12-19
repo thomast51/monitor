@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
-import { useStore } from "../state/store";
+import { useStoreApi } from "../state/store";
 import { api, type NewsItem } from "../lib/api";
 import { countryName } from "../lib/countries";
 import { chapterName, iso3ToCt, type Products } from "../lib/flows";
@@ -35,6 +35,7 @@ function usePromise<T>(key: string | null, load: () => Promise<T>) {
 
 
 export function CountryDossier({ iso3 }: { iso3: string }) {
+  const store = useStoreApi();
   const etf = COUNTRY_ETF[iso3];
   const ccy = COUNTRY_CURRENCY[iso3];
   const syms = [etf, ccy && fxSymbol(ccy)].filter(Boolean) as string[];
@@ -55,7 +56,7 @@ export function CountryDossier({ iso3 }: { iso3: string }) {
   const stories: NewsItem[] = (news.data?.items ?? []).filter((n) => mentions(iso3, `${n.title} ${n.summary}`));
 
   const chart = (sym: string) => {
-    useStore.getState().setSymbol(sym);
+    store.getState().setSymbol(sym);
     openPanel("chart");
   };
 
@@ -130,7 +131,7 @@ export function CountryDossier({ iso3 }: { iso3: string }) {
                 </div>
                 <ol>
                   {d.partners.slice(0, 5).map((p) => (
-                    <li key={p.iso3} onClick={() => useStore.getState().select(p.iso3, "replace")} title="Select on the globe">
+                    <li key={p.iso3} onClick={() => store.getState().select(p.iso3, "replace")} title="Select on the globe">
                       <span>{countryName(p.iso3)}</span>
                       <span className="num">{(p.share * 100).toFixed(1)}%</span>
                     </li>

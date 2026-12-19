@@ -1,7 +1,8 @@
 // "Export to CSV" for any panel: a panel registers a function that returns
 // its current table; the tab bar shows a CSV button while that panel is
 // active. Files go to Downloads\Monitor.
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useContext, useEffect, useRef, useSyncExternalStore } from "react";
+import { PanelContext } from "../workspace/PanelShell";
 import { invoke } from "@tauri-apps/api/core";
 import type { PanelKind } from "../workspace/panels";
 import { SAVED } from "../components/Snapshot";
@@ -17,7 +18,8 @@ export interface Table {
 }
 type Getter = () => Table | null;
 
-const getters = new Map<PanelKind, Getter>();
+/** By panel id ("globe", "globe~2"…). */
+const getters = new Map<string, Getter>();
 const listeners = new Set<() => void>();
 let version = 0;
 const changed = () => {
@@ -26,7 +28,8 @@ const changed = () => {
 };
 
 /** Registers the panel's table for the CSV button (latest closure wins). */
-export function useCsv(kind: PanelKind, get: Getter) {
+export function useCsv(kindArg: PanelKind, get: Getter) {
+  const kind = useContext(PanelContext).id || kindArg;
   const ref = useRef(get);
   ref.current = get;
   useEffect(() => {
@@ -42,7 +45,7 @@ export function useCsv(kind: PanelKind, get: Getter) {
   }, [kind]);
 }
 
-export function useHasCsv(kind: PanelKind | null): boolean {
+export function useHasCsv(kind: string | null): boolean {
   useSyncExternalStore(
     (f) => (listeners.add(f), () => listeners.delete(f)),
     () => version,
@@ -63,7 +66,7 @@ export const slug = (s: string) =>
 const toast = (detail: object) => void window.dispatchEvent(new CustomEvent(SAVED, { detail }));
 
 /** Saves the panel's table and shows where (or why not). */
-export async function exportCsv(kind: PanelKind): Promise<void> {
+export async function exportCsv(kind: string): Promise<void> {
   const where = "Downloads\\Monitor";
   try {
     const t = getters.get(kind)?.();

@@ -37,13 +37,8 @@ const LINE_ALT = 0.0105;
 let data: Detail | null = null;
 let loading: Promise<void> | null = null;
 let failed: string | null = null;
-let borders: LineSegments | null = null;
-let rivers: LineSegments | null = null;
-let onLoaded: (() => void) | null = null;
-/** Called once the detail data has arrived (the engine re-lays labels). */
-export function setDetailLoaded(f: () => void) {
-  onLoaded = f;
-}
+/** Each globe's line meshes, built when the data arrives. */
+const loadedListeners = new Set<() => void>();
 const status = new Set<(s: string | null) => void>();
 
 /** Loading state for the globe panel's loader ("" = idle). */
@@ -81,16 +76,14 @@ function buildLines(globe: GlobeInstance, lines: number[][], color: string, opac
   return mesh;
 }
 
-function load(globe: GlobeInstance) {
+function load() {
   if (loading || data || failed) return loading;
   setStatus("Loading map detail (cities, regions, rivers)…");
   loading = invoke<Detail>("globe_detail")
     .then((d) => {
       data = d;
-      borders = buildLines(globe, d.borders, borderColor(), 0.6);
-      rivers = buildLines(globe, d.rivers, riverColor(), 0.85);
       setStatus(null);
-      onLoaded?.();
+      loadedListeners.forEach((f) => f());
     })
     .catch((e) => {
       failed = String(e);
@@ -107,10 +100,36 @@ function load(globe: GlobeInstance) {
 const borderColor = () => (THEME === "night" ? "#9A9384" : "#8E8778");
 const riverColor = () => (THEME === "night" ? "#7FB8DE" : "#7DB6E3");
 
-/** Re-applies the palette to the line meshes. */
-export function applyDetailTheme() {
-  (borders?.material as LineBasicMaterial | undefined)?.color.set(borderColor());
-  (rivers?.material as LineBasicMaterial | undefined)?.color.set(riverColor());
+export interface Detail3D {
+  /** Labels for the current view (also shows or hides the lines). */
+  labels(width: number, height: number): DetailLabel[];
+  /** Re-applies the palette to the line meshes. */
+  applyTheme(): void;
+}
+
+/** One globe's map detail; `onLoaded` runs once the data has arrived. */
+export function createDetail(globe: GlobeInstance, onLoaded: () => void): Detail3D {
+  let borders: LineSegments | null = null;
+  let rivers: LineSegments | null = null;
+  const build = () => {
+    if (!data || borders) return;
+    borders = buildLines(globe, data.borders, borderColor(), 0.6);
+    rivers = buildLines(globe, data.rivers, riverColor(), 0.85);
+  };
+  loadedListeners.add(() => {
+    build();
+    onLoaded();
+  });
+  return {
+    labels: (w, h) => {
+      build();
+      return detailLabels(globe, w, h, borders, rivers);
+    },
+    applyTheme: () => {
+      (borders?.material as LineBasicMaterial | undefined)?.color.set(borderColor());
+      (rivers?.material as LineBasicMaterial | undefined)?.color.set(riverColor());
+    },
+  };
 }
 
 const toRad = (d: number) => (d * Math.PI) / 180;
@@ -141,7 +160,7 @@ function thresholds(alt: number) {
 }
 
 /** Labels for the current view, decluttered on screen. */
-export function detailLabels(globe: GlobeInstance, width: number, height: number): DetailLabel[] {
+function detailLabels(globe: GlobeInstance, width: number, height: number, borders: LineSegments | null, rivers: LineSegments | null): DetailLabel[] {
   const pov = globe.pointOfView();
   const alt = pov.altitude;
   const show = alt < DETAIL_ALT;
@@ -152,7 +171,7 @@ export function detailLabels(globe: GlobeInstance, width: number, height: number
   if (rivers) rivers.visible = show && alt < 1.3;
   if (!show) return [];
   // Country names need no download; the rest loads on the first zoom-in.
-  if (!data) load(globe);
+  if (!data) load();
   const t = thresholds(alt);
   // How far from the view centre labels are considered (degrees).
   const reach = Math.min(80, 12 + alt * 45);

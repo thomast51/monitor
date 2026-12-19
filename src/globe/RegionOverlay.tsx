@@ -7,14 +7,15 @@ import { levelLabel, regionMetric } from "../lib/regions";
 import { makeScale, NO_DATA, scaleKind } from "../lib/color";
 import { countryName } from "../lib/countries";
 import { fmtAxis, fmtValue } from "../lib/format";
-import { setRegionLayer, type RegionFeature } from "./engine";
+import type { Engine, RegionFeature } from "./engine";
 import { Loader } from "../components/Loader";
 
 export const REGION_PICK = "monitor:region-pick";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export function RegionOverlay() {
+export function RegionOverlay({ engine }: { engine: Engine }) {
+  const { setRegionLayer } = engine;
   const active = useStore((s) => s.regionView.active);
   const focus = useStore((s) => s.focus);
   const metricKey = useStore((s) => s.regionView.metric);
@@ -71,7 +72,7 @@ export function RegionOverlay() {
   }, [iso3, features, v.match, v.regions, v.national, v.year, v.data, byCode, scale, metric]);
 
   // Leaving the view gives the country back.
-  useEffect(() => () => setRegionLayer(null), []);
+  useEffect(() => () => setRegionLayer(null), [setRegionLayer]);
 
   if (!iso3) return null;
   const loading = v.loadingData || v.loadingShapes;

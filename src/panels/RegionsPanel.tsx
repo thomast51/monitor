@@ -3,7 +3,7 @@
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EChartsOption } from "echarts";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { useRegionView } from "../lib/regionHooks";
 import { levelLabel, REGION_METRICS, regionMetric, type RegionMetric } from "../lib/regions";
 import { countryName } from "../lib/countries";
@@ -15,6 +15,7 @@ import { REGION_PICK } from "../globe/RegionOverlay";
 import { useSize } from "../lib/hooks";
 
 export function RegionsPanel() {
+  const store = useStoreApi();
   const focus = useStore((s) => s.focus);
   const rv = useStore((s) => s.regionView);
   const setRegionView = useStore((s) => s.setRegionView);
@@ -37,9 +38,9 @@ export function RegionsPanel() {
   const [rootRef, size] = useSize<HTMLDivElement>();
   const visible = size.w > 0 && size.h > 0;
   useEffect(() => {
-    useStore.getState().setRegionView({ active: visible });
+    store.getState().setRegionView({ active: visible });
   }, [visible]);
-  useEffect(() => () => useStore.getState().setRegionView({ active: false }), []);
+  useEffect(() => () => store.getState().setRegionView({ active: false }), []);
   useEffect(() => setPicked(null), [focus]);
   // Frame the country once its regions are known (zoomed to its size).
   useEffect(() => {
@@ -51,7 +52,7 @@ export function RegionsPanel() {
     const lngs = v.shapes.map((s) => s.lng);
     const lat = q(lats, 0.5);
     const span = Math.max(q(lats, 0.9) - q(lats, 0.1), (q(lngs, 0.9) - q(lngs, 0.1)) * Math.cos((lat * Math.PI) / 180));
-    useStore.getState().flyToPoint(lat, q(lngs, 0.5), Math.min(1.6, Math.max(0.3, span / 22)));
+    store.getState().flyToPoint(lat, q(lngs, 0.5), Math.min(1.6, Math.max(0.3, span / 22)));
   }, [focus, visible, v.shapes]);
 
   // A click on a region on the globe selects its row here.
@@ -86,7 +87,7 @@ export function RegionsPanel() {
   const pick = (code: string) => {
     setPicked(code);
     const c = centres.get(code);
-    if (c) useStore.getState().flyToPoint(c[0], c[1]);
+    if (c) store.getState().flyToPoint(c[0], c[1]);
   };
 
   const treemap = useMemo((): EChartsOption | null => {

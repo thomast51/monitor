@@ -1,7 +1,7 @@
 // Flows: the tables behind the globe's flow layers.
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useState } from "react";
-import { useStore, type FlowsTab } from "../state/store";
+import { useStore, type FlowsTab, useStoreApi } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
 import { CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, chapterName, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
 import { countryName } from "../lib/countries";
@@ -16,10 +16,11 @@ const TABS: { key: FlowsTab; label: string }[] = [
 ];
 
 export function FlowsPanel() {
+  const store = useStoreApi();
   const layers = useStore((s) => s.layers);
-  const { setLayer } = useStore.getState();
+  const { setLayer } = store.getState();
   const tab = useStore((s) => s.flowsTab);
-  const open = useStore.getState().setFlowsTab;
+  const open = store.getState().setFlowsTab;
 
   return (
     <div className="panel flows">
@@ -56,10 +57,11 @@ export function FlowsPanel() {
 }
 
 function CommodityTable({ kind }: { kind: "oil" | "lng" }) {
+  const store = useStoreApi();
   const c = COMMODITIES[kind];
   const { data, error, loading } = useCommodity(kind, true);
   const selection = useStore((s) => s.selection);
-  const { setSelection, flyTo } = useStore.getState();
+  const { setSelection, flyTo } = store.getState();
   const [byExporter, setByExporter] = useState(false);
   useCsv("flows", () =>
     data
@@ -188,6 +190,7 @@ const routeData: { current: Products | null } = { current: null };
 
 /** What is traded on one route, by HS chapter (UN Comtrade). */
 function RouteCard({ route }: { route: Route }) {
+  const store = useStoreApi();
   const [s, set] = useState<{ data: Products | null; error: string | null }>({ data: null, error: null });
   const [attempt, setAttempt] = useState(0);
   const key = `${route.reporter}-${route.partner}-${route.flow}-${attempt}`;
@@ -217,7 +220,7 @@ function RouteCard({ route }: { route: Route }) {
     <div className="route-card" style={{ borderLeftColor: color }}>
       <div className="route-head">
         <span className="kicker">{exp ? "Exports" : "Imports"} · what is traded{d ? ` · ${d.year}` : ""}</span>
-        <button className="route-x" onClick={() => useStore.getState().setRoute(null)} title="Close">×</button>
+        <button className="route-x" onClick={() => store.getState().setRoute(null)} title="Close">×</button>
       </div>
       <h3>
         {countryName(from)} → {countryName(to)}
@@ -252,7 +255,8 @@ function RouteCard({ route }: { route: Route }) {
 }
 
 function PartnerList({ title, p, color, flow }: { title: string; p: Partners; color: string; flow: "X" | "M" }) {
-  const { setSelection, flyTo, setRoute } = useStore.getState();
+  const store = useStoreApi();
+  const { setSelection, flyTo, setRoute } = store.getState();
   const route = useStore((s) => s.route);
   const max = p.partners[0]?.value ?? 1;
   return (
@@ -282,8 +286,9 @@ function PartnerList({ title, p, color, flow }: { title: string; p: Partners; co
 }
 
 function ChokepointList() {
+  const store = useStoreApi();
   const active = useStore((s) => s.chokepoint);
-  const { setChokepoint, flyToPoint, setSelection } = useStore.getState();
+  const { setChokepoint, flyToPoint, setSelection } = store.getState();
   return (
     <div className="flows-body">
       <p className="flows-note">

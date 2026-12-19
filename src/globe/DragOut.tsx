@@ -4,17 +4,18 @@
 // globe. Esc cancels.
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useStore } from "../state/store";
+import { useStoreApi } from "../state/store";
 import { countryName } from "../lib/countries";
 import { openPanel, openPanelAt } from "../workspace/dock";
-import { getEngine, live } from "./engine";
+import type { Engine } from "./engine";
 
 /** How long to hold before the country comes loose. */
 const HOLD_MS = 350;
 /** Movement allowed during the hold (more means "spin the globe"). */
 const HOLD_SLOP = 6;
 
-export function useCountryDragOut(wrap: RefObject<HTMLElement | null>) {
+export function useCountryDragOut(wrap: RefObject<HTMLElement | null>, engine: Engine) {
+  const store = useStoreApi();
   const [ghost, setGhost] = useState<{ iso3: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -22,9 +23,9 @@ export function useCountryDragOut(wrap: RefObject<HTMLElement | null>) {
     if (!el) return;
     const down = (e: PointerEvent) => {
       if (e.button !== 0 || e.altKey || e.ctrlKey || e.shiftKey) return;
-      const iso3 = live.hover;
+      const iso3 = engine.live.hover;
       if (!iso3) return;
-      const g = getEngine().globe;
+      const g = engine.globe;
       const pov = g.pointOfView();
       const x0 = e.clientX, y0 = e.clientY;
       let last = { x: x0, y: y0 };
@@ -74,7 +75,7 @@ export function useCountryDragOut(wrap: RefObject<HTMLElement | null>) {
         if (!wasGrabbed) return;
         // No stopPropagation: the orbit controls must see the release, or
         // they keep thinking the button is down.
-        const s = useStore.getState();
+        const s = store.getState();
         if (!s.selection.includes(iso3)) s.setSelection([iso3]);
         s.setFocus(iso3);
         const r = el.getBoundingClientRect();
@@ -93,7 +94,7 @@ export function useCountryDragOut(wrap: RefObject<HTMLElement | null>) {
     };
     el.addEventListener("pointerdown", down, true);
     return () => el.removeEventListener("pointerdown", down, true);
-  }, [wrap]);
+  }, [wrap, engine, store]);
 
   return ghost
     ? createPortal(

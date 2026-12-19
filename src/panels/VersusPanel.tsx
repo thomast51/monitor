@@ -1,7 +1,7 @@
 // Head to head: two countries side by side — key figures, the trade between
 // them and their markets. Uses the first two selected countries.
 import { useEffect, useState } from "react";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { useIndicators } from "../lib/hooks";
 import { latest, type IndicatorData } from "../lib/api";
 import { BY_ISO, countryName } from "../lib/countries";
@@ -45,6 +45,7 @@ function bilateral(t: { exports: Partners; imports: Partners } | null, b: string
 }
 
 export function VersusPanel() {
+  const store = useStoreApi();
   const selection = useStore((s) => s.selection);
   const [a, b] = selection;
   const pair = a && b ? [a, b] : [];
@@ -99,7 +100,7 @@ export function VersusPanel() {
   const ab = bilateral(tradeA.data, b);
   const ba = bilateral(tradeB.data, a);
   const route = (reporter: string, partner: string, flow: "X" | "M") => {
-    const s = useStore.getState();
+    const s = store.getState();
     s.setRoute({ reporter, partner, flow });
     s.setFocus(reporter);
     s.setFlowsTab("trade");
@@ -138,7 +139,7 @@ export function VersusPanel() {
             const x = r.va?.[1], y = r.vb?.[1];
             const max = Math.max(Math.abs(x ?? 0), Math.abs(y ?? 0)) || 1;
             return (
-              <tr key={r.code} className="clickable" title="Map this metric" onClick={() => useStore.getState().setMetric(r.code)}>
+              <tr key={r.code} className="clickable" title="Map this metric" onClick={() => store.getState().setMetric(r.code)}>
                 <td>{r.m?.label}</td>
                 <td className="num">
                   {x != null ? fmtValue(x, r.m?.unit) : "–"}
@@ -225,7 +226,7 @@ export function VersusPanel() {
             const ccy = COUNTRY_CURRENCY[c];
             const f = etf ? perf.get(etf) : undefined;
             const fx = ccy && ccy !== "USD" ? perf.get(fxSymbol(ccy)) : undefined;
-            const chart = (sym: string) => (useStore.getState().setSymbol(sym), openPanel("chart"));
+            const chart = (sym: string) => (store.getState().setSymbol(sym), openPanel("chart"));
             return [
               <tr key={c + "s"} className={etf ? "clickable" : ""} onClick={() => etf && chart(etf)}>
                 <td>

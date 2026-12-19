@@ -2,7 +2,7 @@
 import { useCsv } from "../lib/csvExport";
 import { useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
-import { useStore, type WorkbenchKind } from "../state/store";
+import { useStore, type WorkbenchKind, useStoreApi } from "../state/store";
 import { useIndicator } from "../lib/hooks";
 import type { IndicatorData } from "../lib/api";
 import { BY_ISO, GROUPS, countryName, searchCountries } from "../lib/countries";
@@ -34,14 +34,15 @@ function latestIn(series: [number, number][] | undefined, from: number | null, t
 }
 
 export function WorkbenchPanel() {
+  const store = useStoreApi();
   const globalMetric = useStore((s) => s.metric);
   const selection = useStore((s) => s.selection);
   const range = useStore((s) => s.range);
-  const { setSelection, setRange, select } = useStore.getState();
+  const { setSelection, setRange, select } = store.getState();
 
   // Kept in the shared store: survives theme switches and pop-outs.
   const wb = useStore((s) => s.workbench);
-  const setWb = useStore.getState().setWorkbench;
+  const setWb = store.getState().setWorkbench;
   const codeA = wb.a ?? globalMetric;
   const { b: codeB, kind, log, sizeByPop } = wb;
   const setCodeA = (a: string) => setWb({ a });

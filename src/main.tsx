@@ -29,11 +29,12 @@ if (import.meta.env.DEV && isTauri()) {
   };
 }
 
-const popout = new URLSearchParams(window.location.search).get("popout");
+const q = new URLSearchParams(window.location.search);
+const popout = q.get("popout");
 const isMain = !isPanelKind(popout);
 
 void startSync(isMain);
 
 createRoot(document.getElementById("root")!).render(
-  isPanelKind(popout) ? <PopoutApp kind={popout} /> : <MainApp />,
+  isPanelKind(popout) ? <PopoutApp kind={popout} id={q.get("id") ?? popout} link={q.get("link") ?? "a"} /> : <MainApp />,
 );

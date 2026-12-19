@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useCsv } from "../lib/csvExport";
 import { dispose, init, type Chart, type DeepPartial, type KLineData, type Styles } from "klinecharts";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
 import { changeOf, markets, type QuoteMeta } from "../lib/api";
 import { RANGES, fmtPct, fmtPrice } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -112,9 +112,10 @@ function saveDrawings(chart: Chart, symbol: string) {
 }
 
 export function ChartPanel() {
+  const store = useStoreApi();
   const symbol = useStore((s) => s.symbol);
   const rangeKey = useStore((s) => s.chartRange);
-  const { setChartRange } = useStore.getState();
+  const { setChartRange } = store.getState();
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[3];
 
   const el = useRef<HTMLDivElement>(null);
