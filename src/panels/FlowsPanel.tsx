@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useStore, type FlowsTab, useStoreApi } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
 import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productHistory, productLabel, type ProductHistory, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
-import { useProduct } from "../globe/layers";
+import { useConflict, useProduct } from "../globe/layers";
+import { CONFLICT_KINDS, kindColor, recent } from "../lib/conflict";
 import { seaPicture } from "../lib/seaRoutes";
 import { PIPELINES, PIPE_KINDS, PIPE_STATUS, type PipeKind } from "../lib/pipelines";
 import { PORTS, portRank, type Port } from "../lib/ports";
@@ -20,6 +21,7 @@ const TABS: { key: FlowsTab; label: string }[] = [
   { key: "product", label: "Product" },
   { key: "pipes", label: "Pipelines" },
   { key: "ports", label: "Ports" },
+  { key: "conflict", label: "Conflict" },
 ];
 
 export function FlowsPanel() {
@@ -61,6 +63,7 @@ export function FlowsPanel() {
         {tab === "product" && <ProductView />}
         {tab === "pipes" && <PipelineList />}
         {tab === "ports" && <PortsView />}
+        {tab === "conflict" && <ConflictView />}
       </div>
     </div>
   );
@@ -725,6 +728,105 @@ function PortProfile({ port, onClose }: { port: Port; onClose: () => void }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Recent organised violence: deaths by country, and the deadliest events. */
+function ConflictView() {
+  const store = useStoreApi();
+  const days = useStore((s) => s.conflictDays);
+  const { data, error, loading } = useConflict(true);
+  const [kinds, setKinds] = useState<Set<number>>(() => new Set([1, 2, 3]));
+  const events = data ? recent(data, days).filter((e) => kinds.has(e.kind)) : [];
+  const byCountry = new Map<string, { deaths: number; events: number; lat: number; lng: number; top: Map<string, number> }>();
+  for (const e of events) {
+    const c = byCountry.get(e.country) ?? { deaths: 0, events: 0, lat: e.lat, lng: e.lng, top: new Map() };
+    c.deaths += e.deaths;
+    c.events++;
+    c.top.set(e.conflict, (c.top.get(e.conflict) ?? 0) + e.deaths);
+    byCountry.set(e.country, c);
+  }
+  const countries = [...byCountry.entries()].sort((a, b) => b[1].deaths - a[1].deaths);
+  const max = countries[0]?.[1].deaths || 1;
+  const worst = [...events].sort((a, b) => b.deaths - a.deaths).slice(0, 12);
+  useCsv("flows", () => ({
+    name: `conflict-events-${days}d`,
+    columns: ["date", "country", "place", "lat", "lng", "kind", "deaths", "conflict", "headline"],
+    rows: events.map((e) => [e.date, e.country, e.place, e.lat, e.lng, CONFLICT_KINDS.find((k) => k.kind === e.kind)?.label ?? "", e.deaths, e.conflict, e.headline]),
+  }));
+  return (
+    <div className="flows-body">
+      <p className="flows-note">
+        Organised violence that killed at least one person, from the Uppsala Conflict Data Program&apos;s monthly candidate events
+        {data ? `, up to ${data.latest} (released about six weeks after each month)` : ""}. Deaths are best estimates.
+      </p>
+      <div className="seg small">
+        {[30, 90].map((d) => (
+          <button key={d} className={days === d ? "on" : ""} onClick={() => store.getState().setConflictDays(d)}>
+            {d === 30 ? "Last month" : "Three months"}
+          </button>
+        ))}
+      </div>
+      <div className="timeline-kinds">
+        {CONFLICT_KINDS.map((k) => (
+          <button
+            key={k.kind}
+            title={k.hint}
+            className={kinds.has(k.kind) ? "on" : ""}
+            onClick={() => {
+              const n = new Set(kinds);
+              if (n.has(k.kind)) n.delete(k.kind);
+              else n.add(k.kind);
+              setKinds(n);
+            }}
+          >
+            <i style={{ background: k.color }} />
+            {k.label}
+          </button>
+        ))}
+      </div>
+      {loading && <Loader label="Downloading UCDP's latest event files…" />}
+      {error && <p className="err pad">{error}</p>}
+      {data && (
+        <>
+          <p className="muted small-note">
+            {events.length.toLocaleString("en-US")} events, {events.reduce((a, e) => a + e.deaths, 0).toLocaleString("en-US")} deaths in {countries.length} countries.
+          </p>
+          <table className="grid-table dense">
+            <thead>
+              <tr><th>Country</th><th className="bar-col" /><th className="num">Deaths</th><th className="num">Events</th></tr>
+            </thead>
+            <tbody>
+              {countries.slice(0, 25).map(([name, c]) => {
+                const main = [...c.top.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+                return (
+                  <tr key={name} onClick={() => store.getState().flyToPoint(c.lat, c.lng, 1.2)} title={main ? `Mostly: ${main}` : undefined}>
+                    <td>{name}</td>
+                    <td className="bar-col"><i style={{ width: `${(c.deaths / max) * 100}%`, background: "var(--vermilion)" }} /></td>
+                    <td className="num">{c.deaths.toLocaleString("en-US")}</td>
+                    <td className="num muted">{c.events}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="section-title sub">Deadliest events</div>
+          <ul className="timeline-list">
+            {worst.map((e) => (
+              <li key={e.id} onClick={() => store.getState().flyToPoint(e.lat, e.lng, 0.8)} title={e.conflict}>
+                <span className="tl-date">{e.date}</span>
+                <i style={{ background: kindColor(e.kind) }} />
+                <span className="tl-label">
+                  <b>{e.deaths}</b> · {e.place}, {e.country}
+                  <span className="muted conflict-headline">{e.headline}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small-note">UCDP Candidate Events Dataset, CC BY 4.0 · ucdp.uu.se</p>
+        </>
+      )}
     </div>
   );
 }

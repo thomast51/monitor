@@ -1034,3 +1034,5 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .port-row .chip b { margin-left: 3px; color: #1C6E8C; }
 :root[data-theme="night"] .port-row .chip b { color: #5BB8D6; }
 .port-table tr.on td { background: rgba(var(--ink-rgb), .08); }
+.swatch-conflict { background: linear-gradient(90deg, #C8361E 33%, #D98A1E 33% 66%, #8A63C9 66%); height: 7px !important; border-radius: 4px; }
+.conflict-headline { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 2px; }

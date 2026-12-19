@@ -58,6 +58,8 @@ export interface SharedState {
   productYear: number | null;
   /** Port shown in the Flows Ports tab. */
   port: string | null;
+  /** Days of conflict events shown (counted back from the newest). */
+  conflictDays: number;
   /** Trade route whose products the Flows panel shows. */
   route: Route | null;
   /** Workbench chart settings (metric B "" = none). */
@@ -85,7 +87,7 @@ export interface WorkbenchConfig {
   sizeByPop: boolean;
 }
 
-export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product" | "pipes" | "ports";
+export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product" | "pipes" | "ports" | "conflict";
 
 export interface Actions {
   setMetric: (code: string) => void;
@@ -120,11 +122,12 @@ export interface Actions {
   setProductYear: (year: number | null) => void;
   /** Shows a port's profile (Flows, Ports tab), with the Ports layer on. */
   setPort: (id: string | null) => void;
+  setConflictDays: (days: number) => void;
 }
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product", "productYear", "port",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product", "productYear", "port", "conflictDays",
 ];
 
 export type AppStore = UseBoundStore<StoreApi<SharedState & Actions>>;
@@ -142,7 +145,8 @@ function createScopeStore(): AppStore {
   symbol: "SPY",
   watchlist: DEFAULT_WATCHLIST,
   chartRange: "6M",
-  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false, pipes: false, ports: false },
+  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false, pipes: false, ports: false, conflict: false },
+  conflictDays: 30,
   port: null,
   product: "8542",
   productYear: null,
@@ -199,6 +203,7 @@ function createScopeStore(): AppStore {
   setRoute: (route) => set({ route }),
   setProduct: (product) => set({ product, productYear: null, flowsTab: "product", layers: { ...get().layers, product: true } }),
   setProductYear: (productYear) => set({ productYear }),
+  setConflictDays: (conflictDays) => set({ conflictDays }),
   setPort: (port) => set(port ? { port, flowsTab: "ports", layers: { ...get().layers, ports: true } } : { port }),
 }));
 }

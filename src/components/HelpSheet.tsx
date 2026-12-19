@@ -61,6 +61,7 @@ const SOURCES: Source[] = [
   { name: "Wikidata", what: "Country timeline (elections, coups, wars, revolutions, crises) and memberships", licence: "CC0", url: "https://www.wikidata.org" },
   { name: "Pipelines & power links", what: "About 60 major cross-border lines, curated from operators, Global Energy Monitor and Wikipedia; routes approximate", licence: "Curated", url: "https://www.gem.wiki" },
   { name: "Container ports", what: "The ~50 largest ports by 2024 throughput, curated from port authorities and published rankings; approximate", licence: "Curated", url: "https://en.wikipedia.org/wiki/List_of_busiest_container_ports" },
+  { name: "UCDP", what: "Organised violence: monthly candidate events (where, when, deaths, sides)", licence: "CC BY 4.0", url: "https://ucdp.uu.se" },
   { name: "OpenSanctions", what: "Targets linked to each country on nine sanctions lists (US, EU, UK, UN…)", licence: "CC BY-NC 4.0", url: "https://www.opensanctions.org" },
   { name: "Yahoo Finance", what: "Prices, candles, fundamentals, company news (about 15 min delayed)", licence: "Unofficial public endpoints, personal use", url: "https://finance.yahoo.com" },
   { name: "UN Comtrade", what: "Trade between countries, crude oil, LNG, products", licence: "Free API key, © United Nations", url: "https://comtradeplus.un.org" },

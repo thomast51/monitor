@@ -372,7 +372,7 @@ export function GlobePanel() {
 }
 
 /** Flow layers drawn on top of the map, each with a × to take it off. */
-const REMOVABLE: LayerKey[] = ["product", "trade", "oil", "lng", "pipes", "ports", "cables"];
+const REMOVABLE: LayerKey[] = ["product", "trade", "oil", "lng", "conflict", "pipes", "ports", "cables"];
 function FlowChips({ layers, product, onOff }: { layers: Record<LayerKey, boolean>; product: string; onOff: (k: LayerKey) => void }) {
   const on = REMOVABLE.filter((k) => layers[k]);
   if (!on.length) return null;

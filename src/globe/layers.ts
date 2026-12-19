@@ -8,6 +8,7 @@ import { fmtBig } from "../lib/markets";
 import type { Arc, Engine, FlowRing, HotChoke, PathLine } from "./engine";
 import { seaPicture } from "../lib/seaRoutes";
 import { PIPELINES, PIPE_STATUS, type PipeKind } from "../lib/pipelines";
+import { cells, conflictData, recent, type ConflictData } from "../lib/conflict";
 import { CHOKEPOINTS } from "../lib/flows";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
@@ -195,6 +196,9 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   }, [tradeLoading, tradeIso]);
   useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
   useEffect(() => setFlows({ ports: layers.ports }), [layers.ports]);
+  const conflict = useConflict(layers.conflict);
+  const conflictDays = useStore((s) => s.conflictDays);
+  useEffect(() => setFlows({ points: layers.conflict && conflict.data ? cells(recent(conflict.data, conflictDays)) : [] }), [layers.conflict, conflict.data, conflictDays, setFlows]);
   useEffect(refreshArcs, [selection, refreshArcs]);
 
   const loading: string[] = [];
@@ -208,6 +212,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   track("crude oil flows", oil);
   track("LNG flows", lng);
   if (tradeIso) track(`${countryName(tradeIso)}'s trade from UN Comtrade`, trade);
+  if (layers.conflict) track("conflict events from UCDP", conflict);
   if (layers.product) track(`${productLabel(hs)} trade from UN Comtrade`, product);
   return { loading, errors };
 }
@@ -238,4 +243,21 @@ export function useProduct(hs: string | null, year: number | null = null): { dat
     loading: !mine || (!st.data && !st.error),
     error: mine ? st.error : null,
   };
+}
+
+/** UCDP conflict events (null data while off or loading). */
+export function useConflict(on: boolean): { data: ConflictData | null; loading: boolean; error: string | null } {
+  const [st, setSt] = useState<{ data: ConflictData | null; error: string | null }>({ data: null, error: null });
+  useEffect(() => {
+    if (!on || st.data) return;
+    let alive = true;
+    conflictData().then(
+      (data) => alive && setSt({ data, error: null }),
+      (e) => alive && setSt({ data: null, error: String(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [on, st.data]);
+  return { data: on ? st.data : null, loading: on && !st.data && !st.error, error: on ? st.error : null };
 }

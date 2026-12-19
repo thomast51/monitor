@@ -6,6 +6,7 @@
 //
 // Countries are added in batches across frames, visible side first, so even
 // the first build never freezes the window.
+import { kindColor, type ConflictCell } from "../lib/conflict";
 import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
 import { DoubleSide, MeshBasicMaterial } from "three";
@@ -146,7 +147,7 @@ export interface RegionLayer {
   tip: (f: RegionFeature) => string;
   onClick: ((f: RegionFeature) => void) | null;
 }
-interface FlowState { arcs: Arc[]; rings: FlowRing[]; paths: PathLine[]; choke: boolean; hot: HotChoke[]; ports: boolean }
+interface FlowState { arcs: Arc[]; rings: FlowRing[]; paths: PathLine[]; choke: boolean; hot: HotChoke[]; ports: boolean; points: ConflictCell[] }
 
 export interface Engine {
   globe: GlobeInstance;
@@ -177,7 +178,7 @@ function createEngine(): Engine {
   el.className = "globe-mount";
   const live = makeLive();
   const regionLayer: RegionLayer = { iso3: null, features: [], color: () => NO_DATA, tip: () => "", onClick: null };
-  const flowState: FlowState = { arcs: [], rings: [], paths: [], choke: false, hot: [], ports: false };
+  const flowState: FlowState = { arcs: [], rings: [], paths: [], choke: false, hot: [], ports: false, points: [] };
   const listeners = new Set<Listener>();
   let builtList: CountryFeature[] = [];
   let detail: DetailLabel[] = [];
@@ -221,6 +222,7 @@ function createEngine(): Engine {
     globe.arcsData(flowState.arcs);
     applyArrows();
     globe.pathsData(flowState.paths);
+    globe.pointsData(flowState.points);
     const chokes = flowState.choke ? CHOKEPOINTS : [];
     const hotRings: FlowRing[] = flowState.hot.flatMap((h) => {
       const c = CHOKEPOINTS.find((x) => x.id === h.id);
@@ -491,6 +493,16 @@ function createEngine(): Engine {
       .pathDashAnimateTime((d: object) => pathStyle((d as PathLine).kind).time)
       .pathTransitionDuration(0)
       .pathLabel((d: object) => `<div class="globe-tip">${(d as PathLine).tip ?? `<div class="tip-name">${(d as PathLine).name}</div>`}</div>`)
+      // Conflict events: flat discs, area by deaths, coloured by kind.
+      .pointLat("lat")
+      .pointLng("lng")
+      .pointAltitude(BASE_ALT + 0.0015)
+      .pointRadius((d: object) => Math.min(2.2, 0.12 + 0.07 * Math.sqrt((d as ConflictCell).deaths + (d as ConflictCell).events)))
+      .pointColor((d: object) => hexToRgba(kindColor((d as ConflictCell).kind), 0.78))
+      .pointResolution(10)
+      .pointsMerge(false)
+      .pointsTransitionDuration(0)
+      .pointLabel((d: object) => `<div class="globe-tip">${(d as ConflictCell).tip}</div>`)
       .ringLat("lat")
       .ringLng("lng")
       .ringColor((d: object) => {
@@ -740,7 +752,7 @@ export function releaseEngine(panelId: string) {
       e.camSync = false;
       e.live.onArcClick = null;
       e.live.onCountryClick = null;
-      e.setFlows({ arcs: [], rings: [], paths: [], choke: false, hot: [], ports: false });
+      e.setFlows({ arcs: [], rings: [], paths: [], choke: false, hot: [], ports: false, points: [] });
       e.setRegionLayer(null);
     }
 }

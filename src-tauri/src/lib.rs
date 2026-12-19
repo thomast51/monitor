@@ -7,6 +7,7 @@ mod detail;
 mod export;
 mod events;
 mod standing;
+mod conflict;
 mod regions;
 mod markets;
 mod news;
@@ -111,6 +112,7 @@ pub fn run() {
             events::country_events,
             standing::country_memberships,
             standing::sanctions_counts,
+            conflict::conflict_events,
             export::save_dashboard,
             export::print_window,
             comtrade_key::comtrade_key_status,
