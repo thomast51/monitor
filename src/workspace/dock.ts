@@ -290,6 +290,20 @@ export function setPanelParam(id: string, key: string, value: unknown) {
   changed();
 }
 
+/** The panel a right-click landed on: its tab, its group's tab bar (the
+ *  active tab there) or its content. */
+export function panelAt(el: HTMLElement): string | null {
+  const tab = el.closest(".dv-tab")?.querySelector<HTMLElement>(".atlas-tab[data-panel]");
+  if (tab?.dataset.panel) return tab.dataset.panel;
+  const shell = el.closest<HTMLElement>(".panel-shell[data-panel]");
+  if (shell?.dataset.panel) return shell.dataset.panel;
+  const group = dock?.groups.find((g) => g.element.contains(el));
+  return group?.activePanel?.id ?? null;
+}
+
+/** A panel's params (link group, camera sync…). */
+export const panelParams = (id: string): Record<string, unknown> => ({ ...((dock?.getPanel(id)?.params ?? {}) as Record<string, unknown>) });
+
 /** A panel's tab title. */
 export const panelTitle = (id: string) => dock?.getPanel(id)?.title ?? id;
 

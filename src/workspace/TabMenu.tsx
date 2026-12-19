@@ -1,11 +1,11 @@
 // Right-click on a tab: rename, duplicate, colour, camera sync (globes),
 // pop out, print or save as PDF, export or import a dashboard, close.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { LINKS } from "../state/store";
 import { LINK_NAMES } from "./LinkChip";
-import { duplicatePanel, isPrivate, kindOf, panelTitle, popOut, renamePanel, setPanelLink, setPanelParam, snapshotLayout } from "./dock";
+import { activatePanel, duplicatePanel, isPrivate, kindOf, panelAt, panelParams, panelTitle, popOut, renamePanel, setPanelLink, setPanelParam, snapshotLayout } from "./dock";
 import { applyView, importView } from "./views";
 import { printTab } from "../lib/printTab";
 import { SAVED } from "../components/Snapshot";
@@ -143,4 +143,41 @@ export function TabMenu({ panelId, link, params, at, onClose }: { panelId: strin
     </div>,
     document.body,
   );
+}
+
+/**
+ * Opens the tab menu on a right-click anywhere on a tab, in the empty part
+ * of a tab bar (for its active tab) or inside a panel. Text fields keep the
+ * usual copy and paste menu.
+ */
+export function TabMenuHost() {
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    // A right-button drag (in a chart, say) is not a click: no menu after it.
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      if (e.button === 2) down = { x: e.clientX, y: e.clientY };
+    };
+    const onMenu = (e: MouseEvent) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+      down = null;
+      const t = e.target as HTMLElement | null;
+      if (!t || t.closest("input, textarea, select, [contenteditable=true], .link-menu, .link-menu-scrim")) return;
+      if (!t.closest(".workspace")) return;
+      const id = panelAt(t);
+      if (!id) return;
+      e.preventDefault();
+      activatePanel(id);
+      setMenu({ id, x: e.clientX, y: e.clientY });
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("contextmenu", onMenu);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("contextmenu", onMenu);
+    };
+  }, []);
+  if (!menu) return null;
+  const params = panelParams(menu.id);
+  return <TabMenu key={menu.id + menu.x + menu.y} panelId={menu.id} link={(params.link as string) ?? "a"} params={params} at={menu} onClose={() => setMenu(null)} />;
 }

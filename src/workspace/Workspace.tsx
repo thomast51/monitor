@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { mainStore } from "../state/store";
 import { PanelBoundary } from "../components/PanelBoundary";
 import {
@@ -10,7 +10,7 @@ import {
   type IDockviewPanelProps,
 } from "dockview-react";
 import { PanelShell, useParams } from "./PanelShell";
-import { TabMenu } from "./TabMenu";
+import { TabMenuHost } from "./TabMenu";
 import { LinkChip } from "./LinkChip";
 import { AddPanelButton } from "./AddPanelMenu";
 import { isTauri } from "@tauri-apps/api/core";
@@ -56,20 +56,10 @@ function Themed({ C }: { C: React.FunctionComponent }) {
 function Tab(props: IDockviewPanelHeaderProps) {
   const params = useParams(props.api, props.params as Record<string, unknown>);
   const link = (params.link as string | undefined) ?? "a";
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
-    <div
-      className="atlas-tab"
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        props.api.setActive();
-        setMenu({ x: e.clientX, y: e.clientY });
-      }}
-    >
+    <div className="atlas-tab" data-panel={props.api.id}>
       <LinkChip panelId={props.api.id} link={link} />
       <DockviewDefaultTab {...props} />
-      {menu && <TabMenu panelId={props.api.id} link={link} params={params} at={menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }
@@ -102,6 +92,7 @@ export function Workspace() {
   }, []);
 
   return (
+    <>
     <DockviewReact
       className="workspace"
       theme={{ ...atlasTheme, colorScheme: theme === "night" ? "dark" : "light" }}
@@ -113,5 +104,7 @@ export function Workspace() {
         restoreLastLayout();
       }}
     />
+    <TabMenuHost />
+    </>
   );
 }
