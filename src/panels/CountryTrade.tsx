@@ -175,7 +175,7 @@ export function Dependencies({ ct, iso3 }: { ct: number; iso3: string }) {
           {suppliers.slice(0, 5).map(([ct2, e]) => {
             const iso = ctToIso3(ct2);
             return (
-              <button key={ct2} className="chip" onClick={() => iso && store.getState().select(iso, "replace")} title="Select on the globe">
+              <button key={ct2} className="chip" onClick={() => iso && (store.getState().select(iso, "replace"), store.getState().flyTo(iso))} title="Show this country (and fly the linked globe to it)">
                 {iso ? countryName(iso) : ct2} <b>{e.n}</b>
               </button>
             );

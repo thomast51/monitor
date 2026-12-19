@@ -114,7 +114,7 @@ export function CountryDossier({ iso3 }: { iso3: string }) {
                 </div>
                 <ol>
                   {d.partners.slice(0, 5).map((p) => (
-                    <li key={p.iso3} onClick={() => store.getState().select(p.iso3, "replace")} title="Select on the globe">
+                    <li key={p.iso3} onClick={() => (store.getState().select(p.iso3, "replace"), store.getState().flyTo(p.iso3))} title="Show this country (and fly the linked globe to it)">
                       <span>{countryName(p.iso3)}</span>
                       <span className="num">{(p.share * 100).toFixed(1)}%</span>
                     </li>

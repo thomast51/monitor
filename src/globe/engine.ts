@@ -9,9 +9,9 @@
 import { kindColor, type ConflictCell } from "../lib/conflict";
 import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
-import { DoubleSide, MeshBasicMaterial } from "three";
+import { DoubleSide, MeshBasicMaterial, Color } from "three";
 import type { AppStore } from "../state/store";
-import { FEATURES, type CountryFeature } from "../lib/countries";
+import { BY_ISO, FEATURES, type CountryFeature } from "../lib/countries";
 import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type Scale } from "../lib/color";
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
@@ -64,9 +64,10 @@ export interface Arc {
   label: string;
 }
 export interface PathLine {
-  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea" | "sea-feed" | "pipe";
+  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea" | "sea-feed" | "pipe" | "sel";
   name: string;
-  points: [number, number][];
+  /** [lng, lat], or [lng, lat, altitude] to sit above lifted countries. */
+  points: [number, number][] | [number, number, number][];
   /** Sea legs of a product's trade: 0–1, busiest = 1 (width and strength). */
   weight?: number;
   /** Tooltip HTML in place of the name. */
@@ -221,7 +222,7 @@ function createEngine(): Engine {
     hoverArc = null;
     globe.arcsData(flowState.arcs);
     applyArrows();
-    globe.pathsData(flowState.paths);
+    globe.pathsData([...flowState.paths, ...selOutline]);
     globe.pointsData(flowState.points);
     const chokes = flowState.choke ? CHOKEPOINTS : [];
     const hotRings: FlowRing[] = flowState.hot.flatMap((h) => {
@@ -470,16 +471,18 @@ function createEngine(): Engine {
       .pathPoints("points")
       .pathPointLat((p: unknown) => (p as [number, number])[1])
       .pathPointLng((p: unknown) => (p as [number, number])[0])
-      .pathPointAlt(BASE_ALT + 0.001)
+      .pathPointAlt((p: unknown) => (p as number[])[2] ?? BASE_ALT + 0.001)
       // Pixels. Product lanes are fat lines; feeders thin dashed ones.
       .pathStroke((d: object) => {
         const p = d as PathLine;
         if (p.kind === "pipe") return p.dash ? 1.6 : 2.4;
+        if (p.kind === "sel") return closeView ? 4 : 2.4;
         return p.kind === "sea" ? 1.5 + 4.5 * Math.sqrt(p.weight ?? 0) : p.kind === "sea-feed" ? 1.4 : null;
       })
       .pathColor((d: object) => {
         const p = d as PathLine;
         if (p.kind === "pipe") return hexToRgba(p.color ?? "#888888", p.dash ? 0.7 : 0.95);
+        if (p.kind === "sel") return VERMILION;
         return p.kind === "sea" ? hexToRgba(FLOW.product, 0.6 + 0.4 * (p.weight ?? 0)) : pathStyle(p.kind).color;
       })
       .pathDashLength((d: object) => {
@@ -544,15 +547,46 @@ function createEngine(): Engine {
     return fmtValue(v, m?.unit);
   }
 
+  /** Height of a selected country: zoomed in, raised countries would bury
+   *  the region borders and labels, so the lift shrinks. */
+  const selLift = () => (closeView ? 0.0095 : 0.028);
+
+  /** A thick outline around selected countries, on top of their lifted
+   *  shape: the selection stays visible on any map and at any zoom. */
+  let selOutline: PathLine[] = [];
+  let selKey = "";
+  function updateSelOutline() {
+    const key = `${live.selection.join(",")}|${closeView}`;
+    if (key === selKey) return false;
+    selKey = key;
+    const alt = selLift() + 0.0006;
+    selOutline = live.selection.slice(0, 12).flatMap((iso3) => {
+      const f = BY_ISO.get(iso3);
+      if (!f) return [];
+      const g = f.geometry;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+      // Outer rings only; tiny islands skipped (they would only add noise).
+      return polys
+        .map((poly) => poly[0])
+        .filter((ring) => ring.length >= 4)
+        .map((ring) => ({ kind: "sel" as const, name: f.properties.name, points: ring.map(([lng, lat]) => [lng, lat, alt] as [number, number, number]) }));
+    });
+    return true;
+  }
+
   function refresh() {
     const L = live;
+    if (updateSelOutline()) globe.pathsData([...flowState.paths, ...selOutline]);
     const iso = (d: object) => (d as CountryFeature).properties.iso3;
     globe
       .polygonCapMaterial((d: object) => {
         if (isRegion(d)) return mat(regionLayer.color(d));
         const i = iso(d);
         const v = i ? L.values.get(i)?.[1] : undefined;
-        return mat(v == null ? NO_DATA : L.scale.color(v));
+        const c = v == null ? NO_DATA : L.scale.color(v);
+        // Zoomed in, a selected country is barely raised: tint it as well.
+        if (closeView && i && L.selection.includes(i)) return mat(new Color(c).lerp(new Color(VERMILION), 0.3).getStyle());
+        return mat(c);
       })
       .polygonSideMaterial((d: object) => mat(!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE))
       .polygonStrokeColor((d: object) => (!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
@@ -561,7 +595,7 @@ function createEngine(): Engine {
         const i = iso(d);
         // Zoomed in, raised countries would bury the region borders and
         // labels, so the lift shrinks to stay just under them.
-        if (i && L.selection.includes(i)) return closeView ? 0.0095 : 0.028;
+        if (i && L.selection.includes(i)) return selLift();
         if (i && i === L.hover) return closeView ? 0.009 : 0.016;
         return BASE_ALT;
       });
