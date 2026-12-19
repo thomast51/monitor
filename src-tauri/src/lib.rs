@@ -1,4 +1,5 @@
 mod cache;
+mod comtrade_key;
 mod flows;
 mod macro_data;
 mod snapshot;
@@ -29,6 +30,8 @@ pub struct AppState {
     pub comtrade_user: std::sync::atomic::AtomicUsize,
     /// Set when the free quota is used up: no Comtrade calls until then.
     pub comtrade_blocked: std::sync::Mutex<Option<Instant>>,
+    /// The user's UN Comtrade API key (Help → Settings), if any.
+    pub comtrade_key: std::sync::Mutex<Option<String>>,
     /// One regional dataset download at a time (OECD, DOSE).
     pub regions_gate: Mutex<()>,
     /// One region-shape download at a time.
@@ -66,6 +69,7 @@ pub fn run() {
                 comtrade_gate: Mutex::new(None),
                 comtrade_user: Default::default(),
                 comtrade_blocked: std::sync::Mutex::new(None),
+                comtrade_key: std::sync::Mutex::new(comtrade_key::load(&comtrade_key::key_path(app.handle()))),
                 regions_gate: Mutex::new(()),
                 shapes_gate: Mutex::new(()),
             });
@@ -98,6 +102,8 @@ pub fn run() {
             flows::route_products,
             snapshot::snapshot,
             export::save_csv,
+            comtrade_key::comtrade_key_status,
+            comtrade_key::set_comtrade_key,
             detail::globe_detail,
             regions::regional_data,
             regions::region_shapes,

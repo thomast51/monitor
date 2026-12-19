@@ -19,7 +19,10 @@ const WEEK: Duration = Duration::from_secs(7 * 24 * 3600);
 const CABLES_URL: &str = "https://www.submarinecablemap.com/api/v3/cable/cable-geo.json";
 const LANES_URL: &str =
     "https://raw.githubusercontent.com/newzealandpaul/Shipping-Lanes/main/data/Shipping_Lanes_v1.geojson";
-const COMTRADE_URL: &str = "https://comtradeapi.un.org/public/v1/preview/C/A/HS";
+/// Keyless preview (being retired) and the keyed data API.
+const COMTRADE_PREVIEW_URL: &str = "https://comtradeapi.un.org/public/v1/preview/C/A/HS";
+const COMTRADE_DATA_URL: &str = "https://comtradeapi.un.org/data/v1/get/C/A/HS";
+const NEED_KEY: &str = "UN Comtrade now needs a free API key: add yours in Help → Settings (comtradeplus.un.org → your profile → API).";
 const COMTRADE_SPACING: Duration = Duration::from_millis(1300);
 const COMTRADE_MAX_ROWS: usize = 500;
 
@@ -150,7 +153,8 @@ fn quota_message(until: Instant) -> String {
 }
 
 async fn comtrade(state: &AppState, query: &str) -> Result<Vec<serde_json::Value>, String> {
-    let url = format!("{COMTRADE_URL}?{query}");
+    let key = state.comtrade_key.lock().unwrap().clone();
+    let url = format!("{}?{query}", if key.is_some() { COMTRADE_DATA_URL } else { COMTRADE_PREVIEW_URL });
     let mut last_err = String::new();
     for attempt in 0..4 {
         // Quota used up: fail at once instead of queueing doomed requests.
@@ -168,22 +172,30 @@ async fn comtrade(state: &AppState, query: &str) -> Result<Vec<serde_json::Value
                 }
             }
             let r = async {
-                state
-                    .http
-                    .get(&url)
-                    .timeout(Duration::from_secs(45))
-                    .send()
-                    .await
-                    .map_err(|e| e.to_string())?
-                    .text()
-                    .await
-                    .map_err(|e| e.to_string())
+                let mut req = state.http.get(&url).timeout(Duration::from_secs(45));
+                if let Some(k) = &key {
+                    req = req.header("Ocp-Apim-Subscription-Key", k);
+                }
+                let resp = req.send().await.map_err(|e| e.to_string())?;
+                let code = resp.status().as_u16();
+                let body = resp.text().await.map_err(|e| e.to_string())?;
+                Ok::<_, String>((code, body))
             }
             .await;
             *last = Some(Instant::now());
             r
         };
         let mut wait = Duration::from_secs(2 * (attempt + 1));
+        // A refused key, or no key once the preview is gone: no point retrying.
+        if let Ok((code, body)) = &text {
+            if *code == 401 && key.is_some() {
+                return Err("UN Comtrade refused the API key: check it in Help → Settings.".into());
+            }
+            if key.is_none() && (*code == 401 || *code == 404 || *code == 410 || body.contains("preview") && body.contains("end")) {
+                return Err(NEED_KEY.into());
+            }
+        }
+        let text = text.map(|(_, body)| body);
         match text.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).map_err(|e| e.to_string())) {
             Ok(v) => {
                 if let Some(rows) = v["data"].as_array() {

@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import { checkForUpdate, installUpdate, useUpdate } from "../lib/updates";
 
 export const HELP_OPEN = "monitor:help";
-export type HelpTab = "keys" | "gestures" | "sources" | "about";
+export type HelpTab = "keys" | "gestures" | "sources" | "settings" | "about";
 export const openHelp = (tab: HelpTab = "keys") => window.dispatchEvent(new CustomEvent(HELP_OPEN, { detail: tab }));
 
 declare const __BUILD_DATE__: string;
@@ -57,7 +58,7 @@ const SOURCES: Source[] = [
   { name: "World Bank Open Data", what: "Country statistics", licence: "CC BY 4.0", url: "https://data.worldbank.org" },
   { name: "Wikipedia", what: "Country notes and history", licence: "CC BY-SA 4.0", url: "https://en.wikipedia.org" },
   { name: "Yahoo Finance", what: "Prices, candles, fundamentals, company news (about 15 min delayed)", licence: "Unofficial public endpoints, personal use", url: "https://finance.yahoo.com" },
-  { name: "UN Comtrade", what: "Trade between countries, crude oil, LNG, products", licence: "Free public API, © United Nations", url: "https://comtradeplus.un.org" },
+  { name: "UN Comtrade", what: "Trade between countries, crude oil, LNG, products", licence: "Free API key, © United Nations", url: "https://comtradeplus.un.org" },
   { name: "OECD Regional Database", what: "Regional figures (about 50 countries)", licence: "CC BY 4.0", url: "https://www.oecd.org/en/data.html" },
   { name: "DOSE V2.18 (Wenz et al.)", what: "Regional figures for other countries", licence: "CC BY 4.0", url: "https://zenodo.org/records/13773040" },
   { name: "Natural Earth", what: "Country, region, city and river shapes", licence: "Public domain", url: "https://www.naturalearthdata.com" },
@@ -70,7 +71,65 @@ const SOURCES: Source[] = [
   { name: "News outlets (RSS)", what: "Headlines, linking to each article", licence: "© each publisher", url: "" },
 ];
 
-const TABS: [HelpTab, string][] = [["keys", "Shortcuts"], ["gestures", "Mouse"], ["sources", "Data sources"], ["about", "About"]];
+const TABS: [HelpTab, string][] = [["keys", "Shortcuts"], ["gestures", "Mouse"], ["sources", "Data sources"], ["settings", "Settings"], ["about", "About"]];
+
+interface KeyStatus { set: boolean; hint: string | null }
+
+/** UN Comtrade API key: typed here by the user, kept on this computer. */
+function ComtradeKey() {
+  const [status, setStatus] = useState<KeyStatus | null>(null);
+  const [value, setValue] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    invoke<KeyStatus>("comtrade_key_status").then(setStatus, () => {});
+  }, []);
+  const save = async (key: string) => {
+    try {
+      const s = await invoke<KeyStatus>("set_comtrade_key", { key });
+      setStatus(s);
+      setValue("");
+      setMsg({ ok: true, text: s.set ? "Saved. Trade data now comes through your key." : "Key removed." });
+    } catch (e) {
+      setMsg({ ok: false, text: String(e) });
+    }
+  };
+  return (
+    <section className="help-setting">
+      <h3>UN Comtrade API key</h3>
+      <p className="help-note">
+        Trade flows, products and commodity exporters come from UN Comtrade, which needs a free key: sign in at{" "}
+        <a onClick={() => void openUrl("https://comtradedeveloper.un.org/")}>comtradedeveloper.un.org</a>, subscribe to the free "comtrade - v1" product,
+        and copy the primary key from your profile. It is kept on this computer only, in the app's settings folder.
+      </p>
+      <p className="help-key-status">
+        {status == null ? "…" : status.set ? <>A key is saved (ending in <code>{status.hint}</code>).</> : <span className="err">No key saved.</span>}
+      </p>
+      <div className="help-key-row">
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={status?.set ? "Paste a new key to replace it" : "Paste your key"}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter" && value.trim()) void save(value);
+          }}
+        />
+        <button onClick={() => void save(value)} disabled={!value.trim()}>
+          Save
+        </button>
+        {status?.set && (
+          <button className="link" onClick={() => void save("")}>
+            Remove
+          </button>
+        )}
+      </div>
+      {msg && <p className={msg.ok ? "muted" : "err"}>{msg.text}</p>}
+    </section>
+  );
+}
 
 function UpdateRow() {
   const { state } = useUpdate();
@@ -173,6 +232,7 @@ export function HelpSheet() {
               </table>
             </>
           )}
+          {tab === "settings" && <ComtradeKey />}
           {tab === "about" && (
             <div className="help-about">
               <h2>Monitor</h2>
