@@ -62,7 +62,7 @@ export interface Arc {
   label: string;
 }
 export interface PathLine {
-  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea";
+  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea" | "sea-feed";
   name: string;
   points: [number, number][];
   /** Sea legs of a product's trade: 0–1, busiest = 1 (width and strength). */
@@ -88,6 +88,7 @@ function pathStyle(kind: PathLine["kind"]) {
     case "lane-Middle": return { color: lane(0.38), dash: 0.012, gap: 0.008, time: 120000 };
     case "lane-Minor": return { color: lane(0.2), dash: 1, gap: 0, time: 0 };
     case "sea": return { color: FLOW.product, dash: 1, gap: 0, time: 0 };
+    case "sea-feed": return { color: hexToRgba(FLOW.product, 0.85), dash: 0.06, gap: 0.04, time: 0 };
     default: return { color: hexToRgba(FLOW.cable, 0.5), dash: 1, gap: 0, time: 0 };
   }
 }
@@ -432,7 +433,11 @@ function createEngine(): Engine {
       .pathPointLat((p: unknown) => (p as [number, number])[1])
       .pathPointLng((p: unknown) => (p as [number, number])[0])
       .pathPointAlt(BASE_ALT + 0.001)
-      .pathStroke((d: object) => ((d as PathLine).kind === "sea" ? 1.5 + 4.5 * Math.sqrt((d as PathLine).weight ?? 0) : null)) // pixels
+      // Pixels. Product lanes are fat lines; feeders thin dashed ones.
+      .pathStroke((d: object) => {
+        const p = d as PathLine;
+        return p.kind === "sea" ? 1.5 + 4.5 * Math.sqrt(p.weight ?? 0) : p.kind === "sea-feed" ? 1.4 : null;
+      })
       .pathColor((d: object) => {
         const p = d as PathLine;
         return p.kind === "sea" ? hexToRgba(FLOW.product, 0.6 + 0.4 * (p.weight ?? 0)) : pathStyle(p.kind).color;

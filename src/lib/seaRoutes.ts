@@ -179,7 +179,7 @@ function shortest(from: string[], to: string[]): number[] | null {
   return null;
 }
 
-export interface SeaLane { points: LatLng[]; value: number; share: number }
+export interface SeaLane { points: LatLng[]; value: number; share: number; /** Routes on this leg, largest first. */ routes: { from: string; to: string; value: number }[] }
 export interface SeaChoke { id: string; value: number; share: number }
 export interface SeaPicture {
   lanes: SeaLane[];
@@ -188,11 +188,23 @@ export interface SeaPicture {
   /** Value traced by sea, and the value between near neighbours (not traced). */
   bySea: number;
   overLand: number;
+  /** "FROM>TO" of the routes traced by sea. */
+  traced: Set<string>;
+  /** Country → the sea waypoint its traced trade leaves or arrives at. */
+  feeders: { iso3: string; from: LatLng; to: LatLng; exporter: boolean }[];
 }
 
 /** Where routes (exporter → buyer, with values) travel by sea. */
 export function seaPicture(routes: { from: string; to: string; value: number }[]): SeaPicture {
   const legValue = new Map<number, number>();
+  const legRoutes = new Map<number, { from: string; to: string; value: number }[]>();
+  const traced = new Set<string>();
+  const feeders = new Map<string, { iso3: string; from: LatLng; to: LatLng; exporter: boolean }>();
+  const feed = (iso3: string, node: string, exporter: boolean) => {
+    const c = centroid(iso3);
+    const k = `${iso3}:${node}`;
+    if (c && !feeders.has(k)) feeders.set(k, { iso3, from: [c[1], c[0]], to: NODES[node].at, exporter });
+  };
   const chokeValue = new Map<string, number>();
   let bySea = 0, overLand = 0;
   for (const r of routes) {
@@ -209,9 +221,15 @@ export function seaPicture(routes: { from: string; to: string; value: number }[]
       continue;
     }
     bySea += r.value;
+    traced.add(`${r.from}>${r.to}`);
+    const first = LEGS[path[0]], last = LEGS[path[path.length - 1]];
+    const fromPorts = portsOf(r.from), toPorts = portsOf(r.to);
+    feed(r.from, fromPorts.includes(first.a) ? first.a : first.b, true);
+    feed(r.to, toPorts.includes(last.b) ? last.b : last.a, false);
     const seen = new Set<string>();
     for (const i of path) {
       legValue.set(i, (legValue.get(i) ?? 0) + r.value);
+      legRoutes.set(i, [...(legRoutes.get(i) ?? []), { from: r.from, to: r.to, value: r.value }]);
       for (const n of [LEGS[i].a, LEGS[i].b]) {
         const c = NODES[n].choke;
         if (c && !seen.has(c)) {
@@ -221,7 +239,12 @@ export function seaPicture(routes: { from: string; to: string; value: number }[]
       }
     }
   }
-  const lanes = [...legValue.entries()].map(([i, value]) => ({ points: LEGS[i].points, value, share: bySea ? value / bySea : 0 }));
+  const lanes = [...legValue.entries()].map(([i, value]) => ({
+    points: LEGS[i].points,
+    value,
+    share: bySea ? value / bySea : 0,
+    routes: (legRoutes.get(i) ?? []).sort((x, y) => y.value - x.value),
+  }));
   const chokes = [...chokeValue.entries()].map(([id, value]) => ({ id, value, share: bySea ? value / bySea : 0 })).sort((x, y) => y.value - x.value);
-  return { lanes, chokes, bySea, overLand };
+  return { lanes, chokes, bySea, overLand, traced, feeders: [...feeders.values()] };
 }

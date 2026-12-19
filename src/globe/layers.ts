@@ -101,7 +101,21 @@ export function useFlowLayers(engine: Engine): LayerStatus {
           name,
           weight: l.value / max,
           points: l.points.map(([lat, lng]) => [lng, lat] as [number, number]),
-          tip: `<div class="tip-metric">${name} by sea</div><div class="tip-value">$${fmtBig(l.value)}<span> · ${Math.round(l.share * 100)}% of the main routes</span></div>`,
+          tip:
+            `<div class="tip-metric">${name} by sea</div><div class="tip-value">$${fmtBig(l.value)}<span> · ${Math.round(l.share * 100)}% of the main routes</span></div>` +
+            `<div class="tip-routes">${l.routes
+              .slice(0, 5)
+              .map((r) => `<div>${countryName(r.from)} → ${countryName(r.to)} <span>$${fmtBig(r.value)}</span></div>`)
+              .join("")}${l.routes.length > 5 ? `<div class="muted">and ${l.routes.length - 5} more</div>` : ""}</div>`,
+        });
+    }
+    if (sea) {
+      const name = productLabel(hs);
+      for (const f of sea.feeders)
+        out.push({
+          kind: "sea-feed",
+          name: `${countryName(f.iso3)} · ${name} ${f.exporter ? "exports" : "imports"} by sea`,
+          points: [[f.from[1], f.from[0]], [f.to[1], f.to[0]]],
         });
     }
     return out;
@@ -142,13 +156,15 @@ export function useFlowLayers(engine: Engine): LayerStatus {
       const max = Math.max(1, ...routes.map((r) => r.value));
       const name = productLabel(product.data.hs);
       for (const r of routes) {
+        // Routes traced by sea are drawn as their lanes only: no arc on top.
+        if (sea?.traced.has(`${r.from}>${r.to}`)) continue;
         const label = `<div class="tip-metric">${name} · ${r.year}</div><div class="tip-name">${countryName(r.from)} → ${countryName(r.to)}</div><div class="tip-value">$${fmtBig(r.value)}</div>`;
         const a = toArc({ from: r.from, to: r.to, value: r.value, weight: null, year: r.year }, "product", max, label);
         if (a) out.push(keepRight(a, 0.5));
       }
     }
     return out;
-  }, [layers.oil, layers.lng, layers.trade, layers.product, oil.data, lng.data, trade.data, tradeIso, product.data]);
+  }, [layers.oil, layers.lng, layers.trade, layers.product, oil.data, lng.data, trade.data, tradeIso, product.data, sea]);
 
   useEffect(() => setFlows({ paths }), [paths, setFlows]);
   useEffect(() => setFlows({ arcs }), [arcs, setFlows]);

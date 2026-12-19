@@ -971,3 +971,5 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .sea-passages .chip b { color: #7B3FB8; margin-left: 3px; }
 :root[data-theme="night"] .sea-passages .chip { border-color: #C08CFF; }
 :root[data-theme="night"] .sea-passages .chip b { color: #C08CFF; }
+.tip-routes { margin-top: 4px; font-size: 11px; line-height: 1.45; }
+.tip-routes span { opacity: 0.7; margin-left: 4px; }
