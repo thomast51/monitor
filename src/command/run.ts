@@ -1,5 +1,5 @@
 import { useStore } from "../state/store";
-import { applyLayout, inNewScope, openPanel, popOut, popOutActive } from "../workspace/dock";
+import { activeScope, applyLayout, hasInstance, inNewScope, openPanel, popOut, popOutActive } from "../workspace/dock";
 import { applyView, markCurrent } from "../workspace/views";
 import type { Parsed } from "./parse";
 import { CHOKEPOINTS } from "../lib/flows";
@@ -77,7 +77,14 @@ function runIn(p: Parsed) {
     }
     return;
   }
-  if (k.has("OPEN")) return p.panel && openPanel(p.panel);
+  if (k.has("OPEN")) {
+    const kind = p.panel;
+    if (!kind) return;
+    // Already one in this colour: OPEN adds another tab beside it, unlinked
+    // (it keeps what it shows when the first one moves on).
+    if (hasInstance(kind, activeScope())) return inNewScope(() => openPanel(kind));
+    return openPanel(kind);
+  }
   if (k.has("POP")) return p.panel ? void popOut(p.panel) : popOutActive();
 
   if (p.range) s.setRange(p.range);

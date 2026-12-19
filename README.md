@@ -41,6 +41,7 @@ The first build made after both steps is the one to install by hand; from then o
   - `FAV TSM`, `UNFAV TSM`, `LAYOUT MARKETS`
   - `FLOWS OIL`, `FLOWS LNG`, `TRADE CHN`, `CHOKE HORMUZ`, `CABLES`, `LANES`, `LAYOUT FLOWS`
   - `OPEN WORKBENCH`, `NIGHT`, `DAY`
+  - `OPEN COUNTRY` with a Country tab already open adds a second one beside it, unlinked: it keeps its country while the first follows the globe (the same for any panel).
   - `NEW JPN`: Japan in a new, unlinked Country tab next to the open one; then `KOR` changes only that tab while it is active. `NEW` works with any command (`NEW NVDA`, `NEW FRA DEU`, `NEW OPEN GLOBE`).
   - `VS FRA DEU` (two countries head to head), `HELP`, `ABOUT`, `SOURCES`
   - `MAP MARKETS 1M`, `MAP FX YTD`, `MAP NEWS` (periods 1D, 5D, 1M, YTD, 1Y), `OPEN YIELDS`, `OPEN CALENDAR`, `OPEN SECTORS`, `OPEN CORR`, `REGIONS FRA` (or `OPEN REGIONS`)

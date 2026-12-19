@@ -180,7 +180,7 @@ function describeBase(p: Parsed): string | null {
   if (p.ticker && !p.metric && !p.countries.length && !k.has("NEWS")) return `${p.ticker}: chart and quote`;
   if (k.has("CLEAR")) return "Clear the selection";
   if (k.has("LAYOUT")) return p.layout ? `Switch to the ${p.layout} layout` : p.view ? `Switch to your "${p.view}" view` : null;
-  if (k.has("OPEN")) return p.panel ? `Open the ${PANELS[p.panel].title} panel` : null;
+  if (k.has("OPEN")) return p.panel ? `Open a ${PANELS[p.panel].title} tab` : null;
   if (k.has("POP")) return p.panel ? `Pop ${PANELS[p.panel].title} out into a window` : "Pop the active panel out into a window";
   if (k.has("NEWS")) {
     const cat = k.has("FINANCE") ? "markets news" : k.has("WORLD") ? "world news" : "news";
