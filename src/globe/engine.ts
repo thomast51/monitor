@@ -12,7 +12,8 @@ import Globe, { type GlobeInstance } from "globe.gl";
 import { DoubleSide, MeshBasicMaterial, Color } from "three";
 import type { AppStore } from "../state/store";
 import { BY_ISO, FEATURES, type CountryFeature } from "../lib/countries";
-import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, VERMILION, type Scale } from "../lib/color";
+import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, THEME, VERMILION, type Scale } from "../lib/color";
+import { geoContains } from "d3-geo";
 import { fmtValue } from "../lib/format";
 import type { Metric } from "../lib/metrics";
 import { CHOKEPOINTS, type Chokepoint } from "../lib/flows";
@@ -47,6 +48,19 @@ export interface RegionFeature {
   properties: { region: true; iso3: string; idx: number; name: string; code: string | null };
 }
 const isRegion = (d: object): d is RegionFeature => !!(d as RegionFeature).properties?.region;
+
+/** A selected country's drop shadow (zoomed in): it seems to float above the map. */
+interface ShadowFeature {
+  type: "Feature";
+  properties: { shadow: true; iso3: string; layer: number };
+  geometry: CountryFeature["geometry"];
+}
+const isShadow = (d: object): d is ShadowFeature => !!(d as ShadowFeature).properties?.shadow;
+const shadowMats = {
+  day: new MeshBasicMaterial({ color: 0x1a1712, transparent: true, opacity: 0.22, depthWrite: false }),
+  night: new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }),
+};
+const shadowMat = () => (THEME === "night" ? shadowMats.night : shadowMats.day);
 
 // ---------- Flow layers ----------
 
@@ -199,9 +213,53 @@ function createEngine(): Engine {
   const arrows = createArrows(globe);
   const e = { store: null as AppStore | null, camSync: false };
 
+  let shadows: ShadowFeature[] = [];
+  let shadowKey = "";
   function applyPolygons() {
     const iso = regionLayer.features.length ? regionLayer.iso3 : null;
-    globe.polygonsData(iso ? [...builtList.filter((f) => f.properties.iso3 !== iso), ...regionLayer.features] : builtList);
+    const base = iso ? [...builtList.filter((f) => f.properties.iso3 !== iso), ...regionLayer.features] : builtList;
+    globe.polygonsData(shadows.length ? [...base, ...shadows] : base);
+  }
+
+  /** Zoomed in, the camera looks straight down and a raised country shows no
+   *  sides: a soft shadow offset to the bottom right gives it depth instead.
+   *  Its offset follows the zoom, so the effect looks the same at any scale. */
+  function updateShadows() {
+    const pov = globe.pointOfView();
+    const on = closeView && live.selection.length > 0;
+    const key = on ? `${live.selection.join(",")}|${Math.round(pov.altitude * 40)}|${Math.round(pov.lat)}` : "";
+    if (key === shadowKey) return;
+    shadowKey = key;
+    shadows = [];
+    if (on) {
+      const off = Math.min(2.4, Math.max(0.08, pov.altitude * 1.6));
+      const lngScale = 1 / Math.max(0.2, Math.cos((pov.lat * Math.PI) / 180));
+      // Three faint layers at growing offsets: dark near the country, soft at the edge.
+      for (const [layer, k] of [0.45, 0.72, 1].entries()) {
+        const dLat = -off * k;
+        const dLng = off * k * lngScale;
+        const shift = (ring: number[][]) => ring.map(([lng, lat]) => [lng + dLng, lat + dLat]);
+        for (const iso3 of live.selection.slice(0, 6)) {
+          const f = BY_ISO.get(iso3);
+          if (!f) continue;
+          const g = f.geometry;
+          const geometry = (g.type === "Polygon"
+            ? { type: "Polygon", coordinates: g.coordinates.map(shift) }
+            : { type: "MultiPolygon", coordinates: g.coordinates.map((p) => p.map(shift)) }) as CountryFeature["geometry"];
+          shadows.push({ type: "Feature", properties: { shadow: true, iso3, layer }, geometry });
+        }
+      }
+    }
+    applyPolygons();
+  }
+
+  /** The country under a point (a click that landed on a shadow). */
+  function countryAt(lat: number, lng: number): string | null {
+    for (const f of builtList) {
+      if (f.properties.iso3 && live.selection.includes(f.properties.iso3)) continue;
+      if (geoContains(f as never, [lng, lat])) return f.properties.iso3;
+    }
+    return null;
   }
 
   /** Arcs touching the selection stay vivid; the rest fade when a selection exists. */
@@ -252,6 +310,7 @@ function createEngine(): Engine {
         closeView = close;
         refresh();
       }
+      updateShadows();
       const next = detail3d.labels(globe.width(), globe.height());
       if (next.length === detail.length && next.every((d, i) => d === detail[i])) return;
       detail = next;
@@ -577,9 +636,11 @@ function createEngine(): Engine {
   function refresh() {
     const L = live;
     if (updateSelOutline()) globe.pathsData([...flowState.paths, ...selOutline]);
+    updateShadows();
     const iso = (d: object) => (d as CountryFeature).properties.iso3;
     globe
       .polygonCapMaterial((d: object) => {
+        if (isShadow(d)) return shadowMat();
         if (isRegion(d)) return mat(regionLayer.color(d));
         const i = iso(d);
         const v = i ? L.values.get(i)?.[1] : undefined;
@@ -588,9 +649,10 @@ function createEngine(): Engine {
         if (closeView && i && L.selection.includes(i)) return mat(new Color(c).lerp(new Color(VERMILION), 0.3).getStyle());
         return mat(c);
       })
-      .polygonSideMaterial((d: object) => mat(!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE))
-      .polygonStrokeColor((d: object) => (!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
+      .polygonSideMaterial((d: object) => (isShadow(d) ? shadowMat() : mat(!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE)))
+      .polygonStrokeColor((d: object) => (isShadow(d) ? "rgba(0,0,0,0)" : !isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
       .polygonAltitude((d: object) => {
+        if (isShadow(d)) return BASE_ALT + 0.0003 + 0.0002 * d.properties.layer;
         if (isRegion(d)) return d.properties.idx === L.hoverRegion ? BASE_ALT + 0.006 : BASE_ALT + 0.001;
         const i = iso(d);
         // Zoomed in, raised countries would bury the region borders and
@@ -611,6 +673,7 @@ function createEngine(): Engine {
     .polygonCapCurvatureResolution(CAP_RESOLUTION)
     .polygonsTransitionDuration(0)
     .polygonLabel((d: object) => {
+      if (isShadow(d)) return "";
       if (isRegion(d)) return regionLayer.tip(d);
       const f = d as CountryFeature;
       const iso = f.properties.iso3;
@@ -625,14 +688,16 @@ function createEngine(): Engine {
       </div>`;
     })
     .onPolygonHover((d: object | null) => {
+      if (d && isShadow(d)) d = null;
       live.hoverRegion = d && isRegion(d) ? d.properties.idx : null;
       live.hover = d && !isRegion(d) ? (d as CountryFeature).properties.iso3 : null;
       el.style.cursor = d ? "pointer" : "grab";
       refresh();
     })
-    .onPolygonClick((d: object, ev: MouseEvent) => {
+    .onPolygonClick((d: object, ev: MouseEvent, at?: { lat: number; lng: number }) => {
       if (isRegion(d)) return regionLayer.onClick?.(d);
-      const iso = (d as CountryFeature).properties.iso3;
+      // A shadow lies over its neighbours: the click is meant for what is under it.
+      const iso = isShadow(d) ? (at ? countryAt(at.lat, at.lng) : null) : (d as CountryFeature).properties.iso3;
       if (!iso) return;
       e.store?.getState().select(iso, ev.ctrlKey || ev.shiftKey || ev.metaKey ? "toggle" : "replace");
       live.onCountryClick?.(iso);
