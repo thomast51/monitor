@@ -40,7 +40,10 @@ function themeName(): string {
       borderWidth: 1,
       padding: [6, 8],
       textStyle: { color: C.INK, fontFamily: MONO, fontSize: 11 },
-      extraCssText: "border-radius:0;box-shadow:none;",
+      // Attached to the page, not the chart: in a narrow tab the tooltip would
+      // otherwise be cut off by the tab's edge or hidden under the next one.
+      appendTo: "body",
+      extraCssText: "border-radius:0;box-shadow:none;max-width:min(340px,90vw);white-space:normal;",
     },
     legend: { textStyle: { color: C.INK, fontFamily: SANS, fontSize: 11 }, pageTextStyle: { color: C.GRAPHITE } },
   });
