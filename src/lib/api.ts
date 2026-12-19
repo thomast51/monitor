@@ -45,10 +45,15 @@ export interface NewsFeed {
   gdelt: string | null;
 }
 
+export interface Membership { id: string; label: string; since: string | null; url: string }
+export interface SanctionsList { id: string; label: string; updated: string | null; total: number; counts: Record<string, number> }
+
 export const api = {
   indicator: (code: string) => invoke<IndicatorData>("wb_indicator", { code }),
   notes: (title: string) => invoke<Notes>("wiki_notes", { title }),
   events: (iso3: string) => invoke<CountryEvent[]>("country_events", { iso3 }),
+  memberships: (iso3: string) => invoke<Membership[]>("country_memberships", { iso3 }),
+  sanctions: () => invoke<SanctionsList[]>("sanctions_counts"),
   news: (terms: string[], category: string | null) =>
     invoke<NewsFeed>("news_feed", { terms, category }),
 };

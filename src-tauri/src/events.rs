@@ -33,7 +33,7 @@ pub struct Event {
 
 /// One Wikidata API call, politely: spaced from the previous one, and
 /// retried when Wikidata asks to slow down (HTTP 429).
-async fn wd_get(state: &AppState, params: &[(&str, &str)]) -> Result<Value, String> {
+pub(crate) async fn wd_get(state: &AppState, params: &[(&str, &str)]) -> Result<Value, String> {
     static GATE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     for attempt in 0..4 {
         let resp = {
@@ -61,7 +61,7 @@ async fn wd_get(state: &AppState, params: &[(&str, &str)]) -> Result<Value, Stri
     Err("Wikidata is busy (too many requests): try again in a minute".into())
 }
 
-async fn search(state: &AppState, q: &str) -> Result<Vec<String>, String> {
+pub(crate) async fn search(state: &AppState, q: &str) -> Result<Vec<String>, String> {
     let v = wd_get(state, &[("action", "query"), ("list", "search"), ("format", "json"), ("srlimit", "500"), ("srprop", ""), ("srsearch", q)]).await?;
     Ok(v["query"]["search"]
         .as_array()
@@ -69,7 +69,7 @@ async fn search(state: &AppState, q: &str) -> Result<Vec<String>, String> {
         .unwrap_or_default())
 }
 
-fn time_of(claims: &Value, prop: &str) -> Option<String> {
+pub(crate) fn time_of(claims: &Value, prop: &str) -> Option<String> {
     let c = claims[prop].as_array()?.first()?;
     let dv = &c["mainsnak"]["datavalue"]["value"];
     let t = dv["time"].as_str()?; // "+1976-03-24T00:00:00Z"
@@ -86,7 +86,7 @@ fn time_of(claims: &Value, prop: &str) -> Option<String> {
     })
 }
 
-fn ids_of(claims: &Value, prop: &str) -> Vec<String> {
+pub(crate) fn ids_of(claims: &Value, prop: &str) -> Vec<String> {
     claims[prop]
         .as_array()
         .map(|a| a.iter().filter_map(|c| c["mainsnak"]["datavalue"]["value"]["id"].as_str().map(String::from)).collect())

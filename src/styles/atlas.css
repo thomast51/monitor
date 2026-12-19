@@ -981,3 +981,15 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .globe-flow-chips .chip b { font-weight: 600; margin-left: 2px; }
 .globe-flow-chips .chip:hover { background: var(--ink); color: var(--paper); }
 .globe-flow-chips .swatch { width: 12px; height: 3px; display: inline-block; }
+
+/* Country: memberships & sanctions */
+.standing { margin-top: 14px; }
+.standing-blocs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0 10px; }
+.standing .bloc { font: 12px var(--serif); padding: 2px 7px; border: 1px solid rgba(var(--ink-rgb), .3); background: none; color: var(--ink); cursor: pointer; }
+.standing .bloc.key { font: 600 11px var(--cond); letter-spacing: .06em; text-transform: uppercase; border-color: var(--ink); }
+.standing .bloc em { font: 10px var(--mono); font-style: normal; color: rgba(var(--ink-rgb), .55); margin-left: 5px; }
+.standing .bloc:hover { background: var(--ink); color: var(--paper); }
+.standing .bloc:hover em { color: var(--paper); }
+.standing-note { font: italic 12px/1.4 var(--serif); color: rgba(var(--ink-rgb), .7); margin: 4px 0 6px; }
+.standing-table .bar-col i { background: var(--vermilion); }
+.standing-src { font: 10.5px var(--mono); color: rgba(var(--ink-rgb), .55); margin: 4px 0 0; }

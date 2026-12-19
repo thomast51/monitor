@@ -6,6 +6,7 @@ mod snapshot;
 mod detail;
 mod export;
 mod events;
+mod standing;
 mod regions;
 mod markets;
 mod news;
@@ -105,6 +106,8 @@ pub fn run() {
             snapshot::snapshot,
             export::save_csv,
             events::country_events,
+            standing::country_memberships,
+            standing::sanctions_counts,
             export::save_dashboard,
             export::print_window,
             comtrade_key::comtrade_key_status,

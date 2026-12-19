@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { Standing } from "../components/Standing";
 import type { EChartsOption } from "echarts";
 import { useStore, useStoreApi } from "../state/store";
 import { useIndicator, useIndicators } from "../lib/hooks";
@@ -286,6 +287,8 @@ export function CountryPanel() {
       </section>
 
       <Timeline events={events} error={eventsErr} loading={!events && !eventsErr} shown={shown} setShown={setShown} />
+
+      <Standing iso3={focus} />
 
       <CountryDossier iso3={focus} />
 
