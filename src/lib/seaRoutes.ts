@@ -245,6 +245,8 @@ export function seaPicture(routes: { from: string; to: string; value: number }[]
     share: bySea ? value / bySea : 0,
     routes: (legRoutes.get(i) ?? []).sort((x, y) => y.value - x.value),
   }));
-  const chokes = [...chokeValue.entries()].map(([id, value]) => ({ id, value, share: bySea ? value / bySea : 0 })).sort((x, y) => y.value - x.value);
+  const chokes = [...chokeValue.entries()].map(([id, value]) => ({ id, value, share: bySea ? value / bySea : 0 })).sort((x, y) => y.value - x.value)
+    // Under 1%: a stray route, not a passage the product depends on.
+    .filter((c) => c.share >= 0.01);
   return { lanes, chokes, bySea, overLand, traced, feeders: [...feeders.values()] };
 }

@@ -74,6 +74,7 @@ export function GlobePanel() {
   const [layersOpen, setLayersOpen] = useState(false);
   const layers = useStore((s) => s.layers);
   const product = useStore((s) => s.product);
+  const productYear = useStore((s) => s.productYear);
   const focus = useStore((s) => s.focus);
   const flowStatus = useFlowLayers(engine);
 
@@ -337,7 +338,7 @@ export function GlobePanel() {
         </div>
       )}
 
-      <FlowChips layers={layers} product={product} onOff={(k) => store.getState().setLayer(k, false)} />
+      <FlowChips layers={layers} product={productYear ? `${productLabel(product)} · ${productYear}` : productLabel(product)} onOff={(k) => store.getState().setLayer(k, false)} />
 
       {selection.length > 0 && (
         <div className="globe-selection">
@@ -381,7 +382,7 @@ function FlowChips({ layers, product, onOff }: { layers: Record<LayerKey, boolea
         <button key={k} className="chip" onClick={() => onOff(k)} title="Remove from this globe">
           <span className={`swatch swatch-${k}`} />
           {LAYERS.find((l) => l.key === k)?.label}
-          {k === "product" && <em>{productLabel(product)}</em>}
+          {k === "product" && <em>{product}</em>}
           <b>×</b>
         </button>
       ))}

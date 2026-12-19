@@ -54,6 +54,8 @@ export interface SharedState {
   exposure: string;
   /** HS code shown in the Flows Product tab (and on the globe Product layer). */
   product: string;
+  /** Year shown for that product (null: the latest). */
+  productYear: number | null;
   /** Trade route whose products the Flows panel shows. */
   route: Route | null;
   /** Workbench chart settings (metric B "" = none). */
@@ -113,11 +115,12 @@ export interface Actions {
   setRoute: (r: Route | null) => void;
   /** Shows a product in the Flows Product tab, with its layer on the globe. */
   setProduct: (hs: string) => void;
+  setProductYear: (year: number | null) => void;
 }
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product", "productYear",
 ];
 
 export type AppStore = UseBoundStore<StoreApi<SharedState & Actions>>;
@@ -137,6 +140,7 @@ function createScopeStore(): AppStore {
   chartRange: "6M",
   layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false },
   product: "8542",
+  productYear: null,
   chokepoint: null,
   flowsTab: "trade",
   theme: "day",
@@ -188,7 +192,8 @@ function createScopeStore(): AppStore {
   removeFavourite: (symbol) => set({ watchlist: get().watchlist.filter((w) => w.symbol !== symbol.toUpperCase()) }),
   setChartRange: (chartRange) => set({ chartRange }),
   setRoute: (route) => set({ route }),
-  setProduct: (product) => set({ product, flowsTab: "product", layers: { ...get().layers, product: true } }),
+  setProduct: (product) => set({ product, productYear: null, flowsTab: "product", layers: { ...get().layers, product: true } }),
+  setProductYear: (productYear) => set({ productYear }),
 }));
 }
 
@@ -208,7 +213,7 @@ export const mainStore = createScopeStore();
 /** What a globe and the Flows tab show (layers, product…), as a fresh group has it. */
 export function defaultDisplay(): Partial<SharedState> {
   const s = createScopeStore().getState();
-  return { layers: { ...s.layers }, flowsTab: s.flowsTab, product: s.product, route: s.route, chokepoint: s.chokepoint };
+  return { layers: { ...s.layers }, flowsTab: s.flowsTab, product: s.product, productYear: null, route: s.route, chokepoint: s.chokepoint };
 }
 const stores = new Map<string, AppStore>([["a", mainStore]]);
 const createdListeners = new Set<(id: string, store: AppStore) => void>();

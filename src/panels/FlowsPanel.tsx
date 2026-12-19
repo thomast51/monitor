@@ -3,7 +3,7 @@ import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import { useStore, type FlowsTab, useStoreApi } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
-import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productLabel, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
+import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productHistory, productLabel, type ProductHistory, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
 import { useProduct } from "../globe/layers";
 import { seaPicture } from "../lib/seaRoutes";
 import { countryName } from "../lib/countries";
@@ -378,7 +378,8 @@ function ProductView() {
   const hs = useStore((s) => s.product);
   const layerOn = useStore((s) => s.layers.product);
   const { setProduct, setSelection, flyTo, setLayer } = store.getState();
-  const { data, error, loading } = useProduct(hs);
+  const year = useStore((s) => s.productYear);
+  const { data, error, loading } = useProduct(hs, year);
   const [side, setSide] = useState<"exporters" | "importers" | "routes">("exporters");
   const name = productLabel(hs);
   useCsv("flows", () =>
@@ -399,8 +400,10 @@ function ProductView() {
   return (
     <div className="flows-body">
       <ProductPicker hs={hs} onPick={setProduct} />
+      <YearSlider hs={hs} year={year} onYear={store.getState().setProductYear} />
       <p className="flows-note">
-        <b>{name}</b> (HS {hs}): who sells it and who buys it, worldwide. UN Comtrade, newest of the last two years per country.{" "}
+        <b>{name}</b> (HS {hs}): who sells it and who buys it, worldwide.{" "}
+        {year == null ? "UN Comtrade, newest of the last two years per country." : `UN Comtrade, ${year}.`}{" "}
         {!layerOn && (
           <button className="link" onClick={() => setLayer("product", true)}>
             Show on the globe
@@ -480,6 +483,79 @@ function ProductView() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Ten years of the product: pick a year, or play them in turn. */
+function YearSlider({ hs, year, onYear }: { hs: string; year: number | null; onYear: (y: number | null) => void }) {
+  const [hist, setHist] = useState<ProductHistory | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    setHist(null);
+    setErr(null);
+    setPlaying(false);
+    // Already asked for in this session (or a year is set): load at once.
+    if (year != null) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hs]);
+  function load() {
+    setBusy(true);
+    productHistory(hs).then(
+      (h) => (setHist(h), setBusy(false)),
+      (e) => (setErr(String(e)), setBusy(false)),
+    );
+  }
+  useEffect(() => {
+    if (!playing || !hist) return;
+    const t = window.setTimeout(() => {
+      const i = year == null ? -1 : hist.years.indexOf(year);
+      if (i >= hist.years.length - 1) setPlaying(false);
+      else onYear(hist.years[i + 1]);
+    }, 1600);
+    return () => window.clearTimeout(t);
+  }, [playing, year, hist, onYear]);
+
+  if (!hist)
+    return (
+      <div className="year-slider">
+        <button className="chip" disabled={busy} onClick={load} title="Loads ten years from UN Comtrade (three requests)">
+          {busy ? "Loading ten years…" : "Look back ten years"}
+        </button>
+        {err && <span className="err">{err}</span>}
+      </div>
+    );
+  const most = Math.max(...Object.values(hist.reporting));
+  const partial = year != null && (hist.reporting[year] ?? 0) < most * 0.85;
+  return (
+    <div className="year-slider">
+      <button
+        className={`chip${playing ? " on" : ""}`}
+        onClick={() => {
+          if (playing) return setPlaying(false);
+          if (year == null || year === hist.years[hist.years.length - 1]) onYear(hist.years[0]);
+          setPlaying(true);
+        }}
+        title={playing ? "Pause" : "Play the years in turn"}
+      >
+        {playing ? "❚❚" : "▶"}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={hist.years.length - 1}
+        value={year == null ? hist.years.length - 1 : Math.max(0, hist.years.indexOf(year))}
+        onChange={(e) => (setPlaying(false), onYear(hist.years[Number(e.target.value)]))}
+      />
+      <b className="year-now">{year ?? "Latest"}</b>
+      {year != null && (
+        <button className="link" onClick={() => (setPlaying(false), onYear(null))}>
+          Latest
+        </button>
+      )}
+      {partial && <span className="muted" title="Countries report late: recent years fill in over the following year">· partial: {hist.reporting[year]} of ~{most} countries reported</span>}
     </div>
   );
 }

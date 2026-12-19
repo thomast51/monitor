@@ -616,3 +616,98 @@ async fn product_trade_in(state: &AppState, hs: &str) -> Result<ProductTrade, St
     }
     Ok(ProductTrade { hs: hs.to_string(), exporters, importers, routes })
 }
+
+// ---------- One product over the years (the Product tab's time slider) ----------
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct YearRow {
+    pub reporter: u32,
+    pub year: i32,
+    pub value: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ProductHistory {
+    pub hs: String,
+    pub years: Vec<i32>,
+    pub exporters: Vec<YearRow>,
+    pub importers: Vec<YearRow>,
+    /// Each year, the largest buyers of that year's largest exporters.
+    pub routes: Vec<RouteRow>,
+}
+
+/// Ten years of one product's trade, in a handful of requests: Comtrade
+/// takes several years (and several reporters) in one query.
+#[tauri::command]
+pub async fn product_history(state: tauri::State<'_, AppState>, hs: String) -> Result<ProductHistory, String> {
+    if !(matches!(hs.len(), 2 | 4 | 6) && hs.chars().all(|c| c.is_ascii_digit())) {
+        return Err("A product code has 2, 4 or 6 digits".into());
+    }
+    let key = format!("history-{hs}");
+    if let Some(hit) = state.cache.get::<ProductHistory>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    state.comtrade_user.fetch_add(1, Ordering::SeqCst);
+    let out = product_history_in(&state, &hs).await;
+    state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
+    let out = out?;
+    state.cache.put(&key, &out, true).await;
+    Ok(out)
+}
+
+async fn product_history_in(state: &AppState, hs: &str) -> Result<ProductHistory, String> {
+    let this_year = chrono::Utc::now().year();
+    let years: Vec<i32> = (1..=10).rev().map(|k| this_year - k).collect();
+    let periods = years.iter().map(|y| y.to_string()).collect::<Vec<_>>().join(",");
+    let totals = |flow: &'static str| {
+        let periods = periods.clone();
+        async move {
+            let q = format!("period={periods}&cmdCode={hs}&flowCode={flow}&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&maxRecords=100000");
+            let rows: Vec<YearRow> = parse_rows(&comtrade(state, &q).await?)
+                .into_iter()
+                .filter(|r| r.value > 0.0)
+                .map(|r| YearRow { reporter: r.reporter, year: r.year, value: r.value })
+                .collect();
+            Ok::<_, String>(rows)
+        }
+    };
+    let exporters = totals("X").await?;
+    let importers = totals("M").await?;
+
+    // The six largest exporters of each year; their buyers in one go.
+    let mut tops: HashMap<i32, Vec<&YearRow>> = HashMap::new();
+    for r in &exporters {
+        tops.entry(r.year).or_default().push(r);
+    }
+    let mut wanted: HashMap<u32, f64> = HashMap::new();
+    for rows in tops.values_mut() {
+        rows.sort_by(|a, b| b.value.total_cmp(&a.value));
+        for r in rows.iter().take(6) {
+            *wanted.entry(r.reporter).or_default() += r.value;
+        }
+    }
+    let mut who: Vec<(u32, f64)> = wanted.into_iter().collect();
+    who.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let who: Vec<u32> = who.into_iter().take(12).map(|w| w.0).collect();
+    let top_of_year: HashMap<i32, Vec<u32>> = tops.iter().map(|(y, rows)| (*y, rows.iter().take(6).map(|r| r.reporter).collect())).collect();
+
+    let mut by: HashMap<(u32, i32), Vec<TradeRow>> = HashMap::new();
+    for chunk in who.chunks(4) {
+        let reporters = chunk.iter().map(|r| r.to_string()).collect::<Vec<_>>().join(",");
+        let q = format!("reporterCode={reporters}&period={periods}&cmdCode={hs}&flowCode=X&partner2Code=0&customsCode=C00&motCode=0&maxRecords=100000");
+        for r in parse_rows(&comtrade(state, &q).await?) {
+            if r.partner != 0 && r.partner != r.reporter && r.value > 0.0 {
+                by.entry((r.reporter, r.year)).or_default().push(r);
+            }
+        }
+    }
+    let mut routes = Vec::new();
+    for ((reporter, year), mut rows) in by {
+        if !top_of_year.get(&year).is_some_and(|t| t.contains(&reporter)) {
+            continue;
+        }
+        rows.sort_by(|a, b| b.value.total_cmp(&a.value));
+        routes.extend(rows.into_iter().take(4).map(|r| RouteRow { from: reporter, to: r.partner, year, value: r.value }));
+    }
+    Ok(ProductHistory { hs: hs.to_string(), years, exporters, importers, routes })
+}

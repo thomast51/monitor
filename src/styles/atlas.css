@@ -993,3 +993,7 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .standing-note { font: italic 12px/1.4 var(--serif); color: rgba(var(--ink-rgb), .7); margin: 4px 0 6px; }
 .standing-table .bar-col i { background: var(--vermilion); }
 .standing-src { font: 10.5px var(--mono); color: rgba(var(--ink-rgb), .55); margin: 4px 0 0; }
+.year-slider { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 12px var(--serif); flex-wrap: wrap; }
+.year-slider input[type="range"] { flex: 1; min-width: 140px; max-width: 360px; accent-color: #7B3FB8; }
+.year-slider .year-now { font: 600 13px var(--mono); min-width: 52px; }
+.year-slider .chip { font-size: 11px; padding: 2px 8px; }

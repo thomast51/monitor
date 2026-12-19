@@ -316,3 +316,54 @@ export function productTrade(hs: string): Promise<ProductTrade> {
   }
   return p;
 }
+
+// ---------- One product over ten years (the Product tab's time slider) ----------
+
+export interface ProductHistory {
+  hs: string;
+  years: number[];
+  /** Countries reporting their exports, per year (recent years fill in late). */
+  reporting: Record<number, number>;
+  byYear: Record<number, ProductTrade>;
+}
+interface RawHistory {
+  hs: string;
+  years: number[];
+  exporters: { reporter: number; year: number; value: number }[];
+  importers: { reporter: number; year: number; value: number }[];
+  routes: { from: number; to: number; year: number; value: number }[];
+}
+const historyMemo = new Map<string, Promise<ProductHistory>>();
+export function productHistory(hs: string): Promise<ProductHistory> {
+  let p = historyMemo.get(hs);
+  if (!p) {
+    p = invoke<RawHistory>("product_history", { hs }).then((r) => {
+      const byYear: Record<number, ProductTrade> = {};
+      const reporting: Record<number, number> = {};
+      for (const y of r.years) byYear[y] = { hs: r.hs, exporters: [], importers: [], routes: [] };
+      for (const e of r.exporters) {
+        const iso3 = ctToIso3(e.reporter);
+        if (!iso3 || !byYear[e.year]) continue;
+        byYear[e.year].exporters.push({ iso3, year: e.year, value: e.value, share: null });
+        reporting[e.year] = (reporting[e.year] ?? 0) + 1;
+      }
+      for (const e of r.importers) {
+        const iso3 = ctToIso3(e.reporter);
+        if (iso3 && byYear[e.year]) byYear[e.year].importers.push({ iso3, year: e.year, value: e.value });
+      }
+      for (const e of r.routes) {
+        const from = ctToIso3(e.from), to = ctToIso3(e.to);
+        if (from && to && byYear[e.year]) byYear[e.year].routes.push({ from, to, year: e.year, value: e.value });
+      }
+      for (const t of Object.values(byYear)) {
+        t.exporters.sort((a, b) => b.value - a.value);
+        t.importers.sort((a, b) => b.value - a.value);
+        t.routes.sort((a, b) => b.value - a.value);
+      }
+      return { hs: r.hs, years: r.years, reporting, byYear };
+    });
+    historyMemo.set(hs, p);
+    p.catch(() => historyMemo.delete(hs));
+  }
+  return p;
+}

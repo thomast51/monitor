@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
-import { centroid, COMMODITIES, FLOW_COLORS, productLabel, productTrade, type Flow, type ProductTrade } from "../lib/flows";
+import { centroid, COMMODITIES, FLOW_COLORS, productHistory, productLabel, productTrade, type Flow, type ProductTrade } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import type { Arc, Engine, FlowRing, HotChoke, PathLine } from "./engine";
@@ -70,6 +70,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   const layers = useStore((s) => s.layers);
   const focus = useStore((s) => s.focus);
   const hs = useStore((s) => s.product);
+  const productYear = useStore((s) => s.productYear);
   const selection = useStore((s) => s.selection);
 
   const lanes = useGeoLayer("lanes", layers.lanes);
@@ -80,7 +81,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   // selection removes its flows.
   const tradeIso = layers.trade && focus && selection.includes(focus) ? focus : null;
   const trade = useTrade(tradeIso);
-  const product = useProduct(layers.product ? hs : null);
+  const product = useProduct(layers.product ? hs : null, productYear);
   const sea = useMemo(() => (layers.product && product.data ? seaPicture(product.data.routes) : null), [layers.product, product.data]);
 
   const paths = useMemo(() => {
@@ -155,7 +156,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
       const routes = product.data.routes;
       const max = Math.max(1, ...routes.map((r) => r.value));
       const name = productLabel(product.data.hs);
-      for (const r of routes) {
+      for (const r of routes.slice(0, 24)) {
         // Routes traced by sea are drawn as their lanes only: no arc on top.
         if (sea?.traced.has(`${r.from}>${r.to}`)) continue;
         const label = `<div class="tip-metric">${name} · ${r.year}</div><div class="tip-name">${countryName(r.from)} → ${countryName(r.to)}</div><div class="tip-value">$${fmtBig(r.value)}</div>`;
@@ -195,21 +196,29 @@ export function useFlowLayers(engine: Engine): LayerStatus {
 }
 
 /** One product's worldwide trade (null: off). */
-export function useProduct(hs: string | null): { data: ProductTrade | null; loading: boolean; error: string | null } {
+export function useProduct(hs: string | null, year: number | null = null): { data: ProductTrade | null; loading: boolean; error: string | null } {
+  const want = hs ? `${hs}@${year ?? "latest"}` : null;
   const [st, setSt] = useState<{ hs: string | null; data: ProductTrade | null; error: string | null }>({ hs: null, data: null, error: null });
   useEffect(() => {
-    if (!hs) return;
+    if (!hs || !want) return;
     let alive = true;
-    setSt({ hs, data: null, error: null });
-    productTrade(hs).then(
-      (data) => alive && setSt({ hs, data, error: null }),
-      (e) => alive && setSt({ hs, data: null, error: String(e) }),
+    // A year already loaded switches at once (no flash while playing).
+    setSt((s) => (s.hs?.split("@")[0] === hs && year != null ? s : { hs: null, data: null, error: null }));
+    const job = year == null ? productTrade(hs) : productHistory(hs).then((h) => h.byYear[year] ?? { hs, exporters: [], importers: [], routes: [] });
+    job.then(
+      (data) => alive && setSt({ hs: want, data, error: null }),
+      (e) => alive && setSt({ hs: want, data: null, error: String(e) }),
     );
     return () => {
       alive = false;
     };
-  }, [hs]);
+  }, [hs, year, want]);
   if (!hs) return { data: null, loading: false, error: null };
-  const mine = st.hs === hs;
-  return { data: mine ? st.data : null, loading: !mine || (!st.data && !st.error), error: mine ? st.error : null };
+  const mine = st.hs === want;
+  const sameProduct = st.hs?.split("@")[0] === hs;
+  return {
+    data: mine || (sameProduct && year != null) ? st.data : null,
+    loading: !mine || (!st.data && !st.error),
+    error: mine ? st.error : null,
+  };
 }
