@@ -83,7 +83,7 @@ export interface WorkbenchConfig {
   sizeByPop: boolean;
 }
 
-export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product";
+export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product" | "pipes";
 
 export interface Actions {
   setMetric: (code: string) => void;
@@ -138,7 +138,7 @@ function createScopeStore(): AppStore {
   symbol: "SPY",
   watchlist: DEFAULT_WATCHLIST,
   chartRange: "6M",
-  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false },
+  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false, pipes: false },
   product: "8542",
   productYear: null,
   chokepoint: null,

@@ -6,7 +6,7 @@ interface Palette {
   ink: string; paper: string; paper2: string; graphite: string; rule: string; vermilion: string; up: string;
   noData: string; ocean: string; stroke: string; side: string;
   seq: string[]; bad: string[]; div: string[]; series: string[];
-  flow: { oil: string; lng: string; exports: string; imports: string; product: string; cable: string; lane: string };
+  flow: { oil: string; lng: string; exports: string; imports: string; product: string; power: string; cable: string; lane: string };
 }
 
 const DAY: Palette = {
@@ -21,7 +21,7 @@ const DAY: Palette = {
   div: ["#9E2E1B", "#C7624A", "#E3A88C", "#EFE5D2", "#A2C3B6", "#5B8F8C", "#1C4752"],
   /** Categorical series colours for comparisons (ink-first, editorial). */
   series: ["#161513", "#C8361E", "#2D6E7E", "#B8862B", "#6B4C7A", "#5F7A3A", "#8A8578", "#A0522D"],
-  flow: { oil: "#4A3423", lng: "#2F5F8A", exports: "#F2542D", imports: "#1C86EE", product: "#7B3FB8", cable: "#2F5F8A", lane: "22,21,19" },
+  flow: { oil: "#4A3423", lng: "#2F5F8A", exports: "#F2542D", imports: "#1C86EE", product: "#7B3FB8", power: "#3F7D3A", cable: "#2F5F8A", lane: "22,21,19" },
 };
 
 /** Night edition: ink paper, paper-coloured type; ramps run dark → bright. */
@@ -33,7 +33,7 @@ const NIGHT: Palette = {
   bad: ["#2E2A26", "#4A2D27", "#6A332B", "#8D3D30", "#B44A36", "#DA6347", "#F59A78"],
   div: ["#E0583E", "#B4553F", "#7A4434", "#38342E", "#3C6461", "#5B938C", "#9FD0C2"],
   series: ["#ECE4D3", "#E0583E", "#5BA3B3", "#D9A441", "#A88BC0", "#93B062", "#A9A193", "#D08A5F"],
-  flow: { oil: "#D9A441", lng: "#6CB2D6", exports: "#FF6B3D", imports: "#38B6FF", product: "#C08CFF", cable: "#5BA3B3", lane: "236,228,211" },
+  flow: { oil: "#D9A441", lng: "#6CB2D6", exports: "#FF6B3D", imports: "#38B6FF", product: "#C08CFF", power: "#8BD17C", cable: "#5BA3B3", lane: "236,228,211" },
 };
 
 // Live bindings: importers always read the active palette.

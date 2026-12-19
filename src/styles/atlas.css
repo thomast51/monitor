@@ -997,3 +997,11 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .year-slider input[type="range"] { flex: 1; min-width: 140px; max-width: 360px; accent-color: #7B3FB8; }
 .year-slider .year-now { font: 600 13px var(--mono); min-width: 52px; }
 .year-slider .chip { font-size: 11px; padding: 2px 8px; }
+.swatch-pipes { background: linear-gradient(90deg, #4A3423 33%, #2F5F8A 33% 66%, #3F7D3A 66%); }
+:root[data-theme="night"] .swatch-pipes { background: linear-gradient(90deg, #D9A441 33%, #6CB2D6 33% 66%, #8BD17C 66%); }
+.pipe-table td { vertical-align: top; }
+.pipe-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; }
+.pipe-route { font-size: 11px; }
+.pipe-status { font: 600 10px var(--cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.pipe-status.offline { color: var(--vermilion); }
+.pipe-status.building { color: rgba(var(--ink-rgb), .55); }

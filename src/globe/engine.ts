@@ -62,13 +62,16 @@ export interface Arc {
   label: string;
 }
 export interface PathLine {
-  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea" | "sea-feed";
+  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea" | "sea-feed" | "pipe";
   name: string;
   points: [number, number][];
   /** Sea legs of a product's trade: 0–1, busiest = 1 (width and strength). */
   weight?: number;
   /** Tooltip HTML in place of the name. */
   tip?: string;
+  /** Pipelines: their own colour, and dashes when offline or being built. */
+  color?: string;
+  dash?: "offline" | "building";
 }
 
 /** A strait or canal a product's sea trade leans on. */
@@ -88,6 +91,7 @@ function pathStyle(kind: PathLine["kind"]) {
     case "lane-Middle": return { color: lane(0.38), dash: 0.012, gap: 0.008, time: 120000 };
     case "lane-Minor": return { color: lane(0.2), dash: 1, gap: 0, time: 0 };
     case "sea": return { color: FLOW.product, dash: 1, gap: 0, time: 0 };
+    case "pipe": return { color: "#888", dash: 1, gap: 0, time: 0 };
     case "sea-feed": return { color: hexToRgba(FLOW.product, 0.85), dash: 0.06, gap: 0.04, time: 0 };
     default: return { color: hexToRgba(FLOW.cable, 0.5), dash: 1, gap: 0, time: 0 };
   }
@@ -436,14 +440,22 @@ function createEngine(): Engine {
       // Pixels. Product lanes are fat lines; feeders thin dashed ones.
       .pathStroke((d: object) => {
         const p = d as PathLine;
+        if (p.kind === "pipe") return p.dash ? 1.6 : 2.4;
         return p.kind === "sea" ? 1.5 + 4.5 * Math.sqrt(p.weight ?? 0) : p.kind === "sea-feed" ? 1.4 : null;
       })
       .pathColor((d: object) => {
         const p = d as PathLine;
+        if (p.kind === "pipe") return hexToRgba(p.color ?? "#888888", p.dash ? 0.7 : 0.95);
         return p.kind === "sea" ? hexToRgba(FLOW.product, 0.6 + 0.4 * (p.weight ?? 0)) : pathStyle(p.kind).color;
       })
-      .pathDashLength((d: object) => pathStyle((d as PathLine).kind).dash)
-      .pathDashGap((d: object) => pathStyle((d as PathLine).kind).gap)
+      .pathDashLength((d: object) => {
+        const p = d as PathLine;
+        return p.kind === "pipe" && p.dash ? p.dash === "building" ? 0.008 : 0.025 : pathStyle(p.kind).dash;
+      })
+      .pathDashGap((d: object) => {
+        const p = d as PathLine;
+        return p.kind === "pipe" && p.dash ? p.dash === "building" ? 0.012 : 0.018 : pathStyle(p.kind).gap;
+      })
       .pathDashAnimateTime((d: object) => pathStyle((d as PathLine).kind).time)
       .pathTransitionDuration(0)
       .pathLabel((d: object) => `<div class="globe-tip">${(d as PathLine).tip ?? `<div class="tip-name">${(d as PathLine).name}</div>`}</div>`)

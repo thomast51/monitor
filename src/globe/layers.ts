@@ -7,6 +7,7 @@ import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import type { Arc, Engine, FlowRing, HotChoke, PathLine } from "./engine";
 import { seaPicture } from "../lib/seaRoutes";
+import { PIPELINES, PIPE_STATUS, type PipeKind } from "../lib/pipelines";
 import { CHOKEPOINTS } from "../lib/flows";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
@@ -93,6 +94,21 @@ export function useFlowLayers(engine: Engine): LayerStatus {
     if (layers.cables && cables.data) {
       for (const c of cables.data) for (const p of c.paths) out.push({ kind: "cable", name: c.name, points: p });
     }
+    if (layers.pipes) {
+      const color: Record<PipeKind, string> = { oil: FLOW_COLORS.oil, gas: FLOW_COLORS.lng, power: FLOW_COLORS.power };
+      for (const p of PIPELINES)
+        out.push({
+          kind: "pipe",
+          name: p.name,
+          color: color[p.kind],
+          dash: p.status === "operating" ? undefined : p.status,
+          points: p.points.map(([lat, lng]) => [lng, lat] as [number, number]),
+          tip:
+            `<div class="tip-metric">${p.kind === "power" ? "Power link" : p.kind === "oil" ? "Oil pipeline" : "Gas pipeline"} · ${PIPE_STATUS[p.status]}</div>` +
+            `<div class="tip-name">${p.name}</div><div class="tip-value">${p.capacity}<span> · ${p.countries.map((c) => countryName(c)).join(" → ")}</span></div>` +
+            (p.note ? `<div class="tip-routes">${p.note}</div>` : ""),
+        });
+    }
     if (sea) {
       const max = Math.max(1, ...sea.lanes.map((l) => l.value));
       const name = productLabel(hs);
@@ -120,7 +136,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
         });
     }
     return out;
-  }, [layers.lanes, layers.cables, lanes.data, cables.data, sea, hs]);
+  }, [layers.lanes, layers.cables, layers.pipes, lanes.data, cables.data, sea, hs]);
   const hot = useMemo<HotChoke[]>(() => {
     if (!sea) return [];
     const name = productLabel(hs);

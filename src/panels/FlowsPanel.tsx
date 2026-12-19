@@ -6,6 +6,7 @@ import { useCommodity, useTrade } from "../lib/flowHooks";
 import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productHistory, productLabel, type ProductHistory, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
 import { useProduct } from "../globe/layers";
 import { seaPicture } from "../lib/seaRoutes";
+import { PIPELINES, PIPE_KINDS, PIPE_STATUS, type PipeKind } from "../lib/pipelines";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -16,6 +17,7 @@ const TABS: { key: FlowsTab; label: string }[] = [
   { key: "trade", label: "Trade" },
   { key: "choke", label: "Chokepoints" },
   { key: "product", label: "Product" },
+  { key: "pipes", label: "Pipelines" },
 ];
 
 export function FlowsPanel() {
@@ -55,6 +57,7 @@ export function FlowsPanel() {
         {tab === "trade" && <TradeView />}
         {tab === "choke" && <ChokepointList />}
         {tab === "product" && <ProductView />}
+        {tab === "pipes" && <PipelineList />}
       </div>
     </div>
   );
@@ -556,6 +559,66 @@ function YearSlider({ hs, year, onYear }: { hs: string; year: number | null; onY
         </button>
       )}
       {partial && <span className="muted" title="Countries report late: recent years fill in over the following year">· partial: {hist.reporting[year]} of ~{most} countries reported</span>}
+    </div>
+  );
+}
+
+/** Major pipelines and power links: filter by kind, narrowed to the selection. */
+function PipelineList() {
+  const store = useStoreApi();
+  const selection = useStore((s) => s.selection);
+  const [kinds, setKinds] = useState<Set<PipeKind>>(() => new Set(PIPE_KINDS.map((k) => k.kind)));
+  const color: Record<PipeKind, string> = { oil: FLOW_COLORS.oil, gas: FLOW_COLORS.lng, power: FLOW_COLORS.power };
+  const rows = PIPELINES.filter((p) => kinds.has(p.kind) && (!selection.length || p.countries.some((c) => selection.includes(c))));
+  useCsv("flows", () => ({
+    name: "pipelines",
+    columns: ["name", "kind", "status", "capacity", "countries", "note"],
+    rows: rows.map((p) => [p.name, p.kind, p.status, p.capacity, p.countries.join(" > "), p.note ?? ""]),
+  }));
+  const fly = (pts: [number, number][]) => {
+    const m = pts[Math.floor(pts.length / 2)];
+    store.getState().flyToPoint(m[0], m[1], 1.6);
+  };
+  return (
+    <div className="flows-body">
+      <p className="flows-note">
+        Major cross-border oil and gas pipelines and power interconnectors. Routes are approximate; capacities are design capacities.
+        {selection.length > 0 && <> Those touching the selection ({selection.map((i) => countryName(i)).join(", ")}).</>}
+      </p>
+      <div className="timeline-kinds">
+        {PIPE_KINDS.map((k) => (
+          <button
+            key={k.kind}
+            className={kinds.has(k.kind) ? "on" : ""}
+            onClick={() => {
+              const n = new Set(kinds);
+              if (n.has(k.kind)) n.delete(k.kind);
+              else n.add(k.kind);
+              setKinds(n);
+            }}
+          >
+            <i style={{ background: color[k.kind] }} />
+            {k.label}
+            <em>{PIPELINES.filter((p) => p.kind === k.kind && (!selection.length || p.countries.some((c) => selection.includes(c)))).length}</em>
+          </button>
+        ))}
+      </div>
+      {!rows.length && <p className="muted">None here.</p>}
+      <table className="grid-table dense pipe-table">
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id} onClick={() => fly(p.points)} title={p.note ?? "Show on the globe"}>
+              <td><i className="pipe-dot" style={{ background: color[p.kind] }} /></td>
+              <td>
+                {p.name}
+                <div className="muted pipe-route">{p.countries.map((c) => countryName(c)).join(" → ")}</div>
+              </td>
+              <td className="num">{p.capacity}</td>
+              <td className={`pipe-status ${p.status}`}>{PIPE_STATUS[p.status]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

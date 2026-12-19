@@ -59,6 +59,7 @@ const SOURCES: Source[] = [
   { name: "World Bank Open Data", what: "Country statistics", licence: "CC BY 4.0", url: "https://data.worldbank.org" },
   { name: "Wikipedia", what: "Country notes and history", licence: "CC BY-SA 4.0", url: "https://en.wikipedia.org" },
   { name: "Wikidata", what: "Country timeline (elections, coups, wars, revolutions, crises) and memberships", licence: "CC0", url: "https://www.wikidata.org" },
+  { name: "Pipelines & power links", what: "About 60 major cross-border lines, curated from operators, Global Energy Monitor and Wikipedia; routes approximate", licence: "Curated", url: "https://www.gem.wiki" },
   { name: "OpenSanctions", what: "Targets linked to each country on nine sanctions lists (US, EU, UK, UN…)", licence: "CC BY-NC 4.0", url: "https://www.opensanctions.org" },
   { name: "Yahoo Finance", what: "Prices, candles, fundamentals, company news (about 15 min delayed)", licence: "Unofficial public endpoints, personal use", url: "https://finance.yahoo.com" },
   { name: "UN Comtrade", what: "Trade between countries, crude oil, LNG, products", licence: "Free API key, © United Nations", url: "https://comtradeplus.un.org" },
