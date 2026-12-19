@@ -1014,3 +1014,23 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .dep-summary .chip b { margin-left: 3px; color: var(--vermilion); }
 .dep-table tr { cursor: pointer; }
 .dep-from { font-size: 11px; }
+
+/* Ports on the globe */
+.port-label { display: flex; align-items: center; gap: 4px; cursor: pointer; transition: opacity .2s; white-space: nowrap; font: 600 9.5px var(--cond); letter-spacing: .05em; text-transform: uppercase; color: var(--ink); }
+.port-label i { display: block; background: #1C6E8C; border: 1.5px solid var(--paper); flex: none; }
+.port-label span { background: rgba(var(--paper-rgb), .8); padding: 0 3px; }
+.port-label:hover span, .port-label.on span { background: var(--ink); color: var(--paper); }
+.port-label.on i { background: var(--vermilion); }
+:root[data-theme="night"] .port-label i { background: #5BB8D6; }
+.swatch-ports { background: #1C6E8C; height: 7px !important; width: 7px !important; }
+:root[data-theme="night"] .swatch-ports { background: #5BB8D6; }
+.port-profile { border: 1px solid var(--ink); padding: 8px 10px; margin: 0 0 10px; }
+.port-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.port-head h3 { font: 600 20px var(--serif); margin: 2px 0; }
+.port-head .kicker { font: 600 10px var(--cond); letter-spacing: .08em; text-transform: uppercase; color: var(--vermilion); }
+.port-head .link { font-size: 18px; }
+.port-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; font: 12px var(--serif); }
+.port-row .chip { font-size: 11px; padding: 2px 7px; }
+.port-row .chip b { margin-left: 3px; color: #1C6E8C; }
+:root[data-theme="night"] .port-row .chip b { color: #5BB8D6; }
+.port-table tr.on td { background: rgba(var(--ink-rgb), .08); }

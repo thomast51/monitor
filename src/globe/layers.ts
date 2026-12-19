@@ -194,6 +194,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
     setFlows({ rings });
   }, [tradeLoading, tradeIso]);
   useEffect(() => setFlows({ choke: layers.choke }), [layers.choke]);
+  useEffect(() => setFlows({ ports: layers.ports }), [layers.ports]);
   useEffect(refreshArcs, [selection, refreshArcs]);
 
   const loading: string[] = [];

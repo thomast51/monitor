@@ -56,6 +56,8 @@ export interface SharedState {
   product: string;
   /** Year shown for that product (null: the latest). */
   productYear: number | null;
+  /** Port shown in the Flows Ports tab. */
+  port: string | null;
   /** Trade route whose products the Flows panel shows. */
   route: Route | null;
   /** Workbench chart settings (metric B "" = none). */
@@ -83,7 +85,7 @@ export interface WorkbenchConfig {
   sizeByPop: boolean;
 }
 
-export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product" | "pipes";
+export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product" | "pipes" | "ports";
 
 export interface Actions {
   setMetric: (code: string) => void;
@@ -116,11 +118,13 @@ export interface Actions {
   /** Shows a product in the Flows Product tab, with its layer on the globe. */
   setProduct: (hs: string) => void;
   setProductYear: (year: number | null) => void;
+  /** Shows a port's profile (Flows, Ports tab), with the Ports layer on. */
+  setPort: (id: string | null) => void;
 }
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product", "productYear",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product", "productYear", "port",
 ];
 
 export type AppStore = UseBoundStore<StoreApi<SharedState & Actions>>;
@@ -138,7 +142,8 @@ function createScopeStore(): AppStore {
   symbol: "SPY",
   watchlist: DEFAULT_WATCHLIST,
   chartRange: "6M",
-  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false, pipes: false },
+  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false, pipes: false, ports: false },
+  port: null,
   product: "8542",
   productYear: null,
   chokepoint: null,
@@ -194,6 +199,7 @@ function createScopeStore(): AppStore {
   setRoute: (route) => set({ route }),
   setProduct: (product) => set({ product, productYear: null, flowsTab: "product", layers: { ...get().layers, product: true } }),
   setProductYear: (productYear) => set({ productYear }),
+  setPort: (port) => set(port ? { port, flowsTab: "ports", layers: { ...get().layers, ports: true } } : { port }),
 }));
 }
 

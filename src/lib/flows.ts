@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import isoCountries from "i18n-iso-countries";
 import { BY_ISO } from "./countries";
 
-export type LayerKey = "lanes" | "choke" | "cables" | "oil" | "lng" | "trade" | "product" | "pipes";
+export type LayerKey = "lanes" | "choke" | "cables" | "oil" | "lng" | "trade" | "product" | "pipes" | "ports";
 
 export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
   { key: "lanes", label: "Shipping lanes", hint: "Major, middle and minor sea routes" },
@@ -13,6 +13,7 @@ export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
   { key: "trade", label: "Trade", hint: "Top export and import partners of the focused country" },
   { key: "product", label: "Product", hint: "Where the largest exporters of the chosen product sell it (Flows, Product tab)" },
   { key: "pipes", label: "Pipelines", hint: "Major cross-border oil and gas pipelines and power interconnectors (approximate routes)" },
+  { key: "ports", label: "Ports", hint: "The world's 50 largest container ports; click one for its profile" },
   { key: "cables", label: "Undersea cables", hint: "Submarine telecom cables" },
 ];
 

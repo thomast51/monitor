@@ -6,6 +6,7 @@
 //
 // Countries are added in batches across frames, visible side first, so even
 // the first build never freezes the window.
+import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
 import { DoubleSide, MeshBasicMaterial } from "three";
 import type { AppStore } from "../state/store";
@@ -145,7 +146,7 @@ export interface RegionLayer {
   tip: (f: RegionFeature) => string;
   onClick: ((f: RegionFeature) => void) | null;
 }
-interface FlowState { arcs: Arc[]; rings: FlowRing[]; paths: PathLine[]; choke: boolean; hot: HotChoke[] }
+interface FlowState { arcs: Arc[]; rings: FlowRing[]; paths: PathLine[]; choke: boolean; hot: HotChoke[]; ports: boolean }
 
 export interface Engine {
   globe: GlobeInstance;
@@ -176,7 +177,7 @@ function createEngine(): Engine {
   el.className = "globe-mount";
   const live = makeLive();
   const regionLayer: RegionLayer = { iso3: null, features: [], color: () => NO_DATA, tip: () => "", onClick: null };
-  const flowState: FlowState = { arcs: [], rings: [], paths: [], choke: false, hot: [] };
+  const flowState: FlowState = { arcs: [], rings: [], paths: [], choke: false, hot: [], ports: false };
   const listeners = new Set<Listener>();
   let builtList: CountryFeature[] = [];
   let detail: DetailLabel[] = [];
@@ -211,7 +212,7 @@ function createEngine(): Engine {
   function applyHtml() {
     const hot = new Set(flowState.hot.map((h) => h.id));
     const chokes = flowState.choke ? CHOKEPOINTS : CHOKEPOINTS.filter((c) => hot.has(c.id));
-    globe.htmlElementsData([...chokes, ...detail]);
+    globe.htmlElementsData([...chokes, ...(flowState.ports ? PORTS : []), ...detail]);
     requestAnimationFrame(markHot);
   }
 
@@ -282,6 +283,37 @@ function createEngine(): Engine {
       lab.style.opacity = visible ? "1" : "0";
       lab.style.pointerEvents = visible ? "auto" : "none";
     }
+    if (!flowState.ports) return;
+    // Zoomed out, only the biggest ports: the rest appear closer in.
+    const minTeu = pov.altitude > 2 ? 9 : pov.altitude > 1.1 ? 4 : 0;
+    const sel = e.store?.getState().port;
+    for (const p of PORTS) {
+      const lab = labelEls.get(`port:${p.id}`);
+      if (!lab) continue;
+      const visible = angle(p.lat, p.lng, pov.lat, pov.lng) < 80 && (p.teu >= minTeu || p.id === sel);
+      lab.style.opacity = visible ? "1" : "0";
+      lab.style.pointerEvents = visible ? "auto" : "none";
+      lab.classList.toggle("on", p.id === sel);
+    }
+  }
+
+  function portLabel(p: Port) {
+    const lab = document.createElement("div");
+    labelEls.set(`port:${p.id}`, lab);
+    lab.className = "port-label";
+    const size = Math.round(5 + Math.sqrt(p.teu) * 1.3);
+    lab.innerHTML = `<i style="width:${size}px;height:${size}px"></i><span>${p.name}</span>`;
+    lab.style.transform = `translate(-${size / 2 + 1.5}px, -50%)`;
+    lab.title = `${p.name} · ${p.teu.toFixed(1)} million TEU (2024)${p.hub ? " · transhipment hub" : ""}`;
+    lab.style.pointerEvents = "auto";
+    lab.onclick = (ev) => {
+      ev.stopPropagation();
+      const s = e.store?.getState();
+      s?.setPort(p.id);
+      s?.flyToPoint(p.lat, p.lng, 0.9);
+      requestAnimationFrame(updateLabelVisibility);
+    };
+    return lab;
   }
 
   /** Chokepoints the shown product's sea trade crosses: coloured, with their share. */
@@ -472,7 +504,9 @@ function createEngine(): Engine {
       .htmlLat("lat")
       .htmlLng("lng")
       .htmlAltitude((d: object) => ((d as DetailLabel).detail ? 0.0105 : BASE_ALT + 0.004))
-      .htmlElement((d: object) => ((d as DetailLabel).detail ? detailElement(d as DetailLabel) : chokeLabel(d as Chokepoint)))
+      .htmlElement((d: object) =>
+        (d as DetailLabel).detail ? detailElement(d as DetailLabel) : "teu" in d ? portLabel(d as Port) : chokeLabel(d as Chokepoint),
+      )
       .htmlTransitionDuration(0)
       .htmlElementVisibilityModifier(() => updateLabelVisibility());
     globe.controls().addEventListener("change", () => {
@@ -706,7 +740,7 @@ export function releaseEngine(panelId: string) {
       e.camSync = false;
       e.live.onArcClick = null;
       e.live.onCountryClick = null;
-      e.setFlows({ arcs: [], rings: [], paths: [], choke: false, hot: [] });
+      e.setFlows({ arcs: [], rings: [], paths: [], choke: false, hot: [], ports: false });
       e.setRegionLayer(null);
     }
 }

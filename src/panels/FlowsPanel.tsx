@@ -7,6 +7,7 @@ import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapt
 import { useProduct } from "../globe/layers";
 import { seaPicture } from "../lib/seaRoutes";
 import { PIPELINES, PIPE_KINDS, PIPE_STATUS, type PipeKind } from "../lib/pipelines";
+import { PORTS, portRank, type Port } from "../lib/ports";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -18,6 +19,7 @@ const TABS: { key: FlowsTab; label: string }[] = [
   { key: "choke", label: "Chokepoints" },
   { key: "product", label: "Product" },
   { key: "pipes", label: "Pipelines" },
+  { key: "ports", label: "Ports" },
 ];
 
 export function FlowsPanel() {
@@ -58,6 +60,7 @@ export function FlowsPanel() {
         {tab === "choke" && <ChokepointList />}
         {tab === "product" && <ProductView />}
         {tab === "pipes" && <PipelineList />}
+        {tab === "ports" && <PortsView />}
       </div>
     </div>
   );
@@ -619,6 +622,109 @@ function PipelineList() {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** The largest container ports, and the profile of the one picked. */
+function PortsView() {
+  const store = useStoreApi();
+  const portId = useStore((s) => s.port);
+  const selection = useStore((s) => s.selection);
+  const port = PORTS.find((p) => p.id === portId) ?? null;
+  const pick = (p: Port) => {
+    store.getState().setPort(p.id);
+    store.getState().flyToPoint(p.lat, p.lng, 0.9);
+  };
+  const ranked = [...PORTS].sort((a, b) => b.teu - a.teu);
+  // Narrowed to the ports of the selection, if it has any.
+  const mine = selection.length ? ranked.filter((p) => selection.includes(p.iso3) || p.serves?.some((c) => selection.includes(c))) : [];
+  const rows = mine.length ? mine : ranked;
+  useCsv("flows", () => ({
+    name: "container-ports",
+    columns: ["rank", "port", "country_iso3", "million_teu_2024", "hub", "serves"],
+    rows: ranked.map((p, i) => [i + 1, p.name, p.iso3, p.teu, p.hub ? "yes" : "no", (p.serves ?? [p.iso3]).join(" ")]),
+  }));
+  const max = ranked[0].teu;
+  return (
+    <div className="flows-body">
+      {port ? <PortProfile port={port} onClose={() => store.getState().setPort(null)} /> : (
+        <p className="flows-note">The world's 50 largest container ports by boxes handled in 2024 (TEU: twenty-foot containers). Click one, here or on the globe, for its profile.</p>
+      )}
+      <table className="grid-table dense port-table">
+        <thead>
+          <tr>
+            <th className="num">#</th>
+            <th>Port</th>
+            <th className="bar-col" />
+            <th className="num">M TEU</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id} className={p.id === portId ? "on" : ""} onClick={() => pick(p)} title={p.note ?? "Show its profile"}>
+              <td className="num muted">{portRank(p.id)}</td>
+              <td>
+                {p.name} <span className="muted">· {countryName(p.iso3)}{p.hub ? " · hub" : ""}</span>
+              </td>
+              <td className="bar-col"><i style={{ width: `${(p.teu / max) * 100}%`, background: "#1C6E8C" }} /></td>
+              <td className="num">{p.teu.toFixed(1)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small-note">Throughput from port authorities and published yearly rankings, rounded; approximate.</p>
+    </div>
+  );
+}
+
+function PortProfile({ port, onClose }: { port: Port; onClose: () => void }) {
+  const store = useStoreApi();
+  const trade = useTrade(port.iso3);
+  // Where the host country's main trade goes by sea: the passages it leans on.
+  const sea = useMemo(() => {
+    if (!trade.data) return null;
+    const { exports, imports } = trade.data;
+    const routes = [
+      ...exports.partners.slice(0, 15).map((p) => ({ from: port.iso3, to: p.iso3, value: p.value })),
+      ...imports.partners.slice(0, 15).map((p) => ({ from: p.iso3, to: port.iso3, value: p.value })),
+    ];
+    return seaPicture(routes);
+  }, [trade.data, port.iso3]);
+  const serves = port.serves ?? [port.iso3];
+  return (
+    <div className="port-profile">
+      <div className="port-head">
+        <div>
+          <div className="kicker">{port.hub ? "Transhipment hub" : "Gateway port"} · #{portRank(port.id)} in the world</div>
+          <h3>{port.name}</h3>
+          <div className="muted">{countryName(port.iso3)} · {port.teu.toFixed(1)} million TEU in 2024</div>
+        </div>
+        <button className="link" onClick={onClose} title="Back to the list">×</button>
+      </div>
+      {port.note && <p className="flows-note">{port.note}.</p>}
+      <div className="port-row">
+        <span className="muted">{port.hub ? "Mostly boxes changing ships; it also serves" : "Serves"}</span>
+        {serves.map((c) => (
+          <button key={c} className="chip" onClick={() => store.getState().select(c, "replace")} title="Select on the globe">
+            {countryName(c)}
+          </button>
+        ))}
+      </div>
+      <div className="port-row">
+        <span className="muted">{countryName(port.iso3)}&apos;s main trade by sea passes through</span>
+        {trade.loading && <span className="muted">… (UN Comtrade)</span>}
+        {trade.error && <span className="err">{trade.error}</span>}
+        {sea && !sea.chokes.length && <span className="muted">no major strait or canal</span>}
+        {sea?.chokes.slice(0, 6).map((c) => {
+          const cp = CHOKEPOINTS.find((x) => x.id === c.id);
+          return (
+            <button key={c.id} className="chip" onClick={() => cp && store.getState().flyToPoint(cp.lat, cp.lng)} title={`About ${Math.round(c.share * 100)}% of its top-partner trade that goes by sea`}>
+              {cp?.name ?? c.id} <b>{Math.round(c.share * 100)}%</b>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
