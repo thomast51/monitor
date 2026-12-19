@@ -960,3 +960,14 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .product-picker { margin: 2px 0 8px; max-width: 460px; }
 .swatch-product { background: #7B3FB8; }
 :root[data-theme="night"] .swatch-product { background: #C08CFF; }
+.choke-label b { font-weight: 700; margin-left: 5px; }
+.choke-label b:empty { display: none; }
+.choke-label.hot i { background: #7B3FB8; width: 9px; height: 9px; }
+.choke-label.hot span { background: #7B3FB8; color: #fff; }
+:root[data-theme="night"] .choke-label.hot i,
+:root[data-theme="night"] .choke-label.hot span { background: #C08CFF; color: #141311; }
+.sea-passages { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 10px; font: 12px var(--serif); }
+.sea-passages .chip { font-size: 11px; padding: 2px 7px; border-color: #7B3FB8; }
+.sea-passages .chip b { color: #7B3FB8; margin-left: 3px; }
+:root[data-theme="night"] .sea-passages .chip { border-color: #C08CFF; }
+:root[data-theme="night"] .sea-passages .chip b { color: #C08CFF; }

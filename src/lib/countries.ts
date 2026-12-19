@@ -1,5 +1,5 @@
 // Country geometry, names and lookup. Geometry: Natural Earth 1:50m via world-atlas.
-import { feature } from "topojson-client";
+import { feature, neighbors } from "topojson-client";
 import { geoArea, geoCentroid } from "d3-geo";
 import isoCountries from "i18n-iso-countries";
 import en from "i18n-iso-countries/langs/en.json";
@@ -195,4 +195,32 @@ export function searchCountries(token: string, limit = 8): string[] {
   const hits = ALL_ISO.filter((iso) => iso.startsWith(t) || norm(countryName(iso)).startsWith(t));
   const out = direct ? [direct, ...hits.filter((h) => h !== direct)] : hits;
   return out.slice(0, limit);
+}
+
+/** Pairs joined by a bridge, causeway or tunnel that carries most of their trade. */
+const LAND_LINKED: [string, string][] = [["HKG", "CHN"], ["MAC", "CHN"], ["SGP", "MYS"], ["DNK", "SWE"], ["GBR", "FRA"], ["BHR", "SAU"]];
+let landMap: Map<string, Set<string>> | null = null;
+/** Countries that share a land border (from the map's shapes). */
+export function shareBorder(a: string, b: string): boolean {
+  if (!landMap) {
+    landMap = new Map();
+    const add = (x: string, y: string) => {
+      landMap!.set(x, (landMap!.get(x) ?? new Set()).add(y));
+      landMap!.set(y, (landMap!.get(y) ?? new Set()).add(x));
+    };
+    const t = topo as unknown as CountriesTopo;
+    const geoms = t.objects.countries.geometries;
+    const isoOf = (g: (typeof geoms)[number]) =>
+      g.id != null ? isoCountries.numericToAlpha3(String(g.id)) ?? null : SPECIAL_IDS[(g.properties as { name?: string } | undefined)?.name ?? ""] ?? null;
+    neighbors(geoms as never).forEach((ns, i) => {
+      const x = isoOf(geoms[i]);
+      if (!x) return;
+      for (const j of ns) {
+        const y = isoOf(geoms[j]);
+        if (y && y !== x) add(x, y);
+      }
+    });
+    for (const [x, y] of LAND_LINKED) add(x, y);
+  }
+  return landMap.get(a)?.has(b) ?? false;
 }

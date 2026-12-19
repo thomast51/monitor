@@ -62,10 +62,17 @@ export interface Arc {
   label: string;
 }
 export interface PathLine {
-  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable";
+  kind: "lane-Major" | "lane-Middle" | "lane-Minor" | "cable" | "sea";
   name: string;
   points: [number, number][];
+  /** Sea legs of a product's trade: 0–1, busiest = 1 (width and strength). */
+  weight?: number;
+  /** Tooltip HTML in place of the name. */
+  tip?: string;
 }
+
+/** A strait or canal a product's sea trade leans on. */
+export interface HotChoke { id: string; share: number; tip: string }
 
 /** Pulses where trade arrives (partners for exports, the country for imports). */
 export interface FlowRing { lat: number; lng: number; color: string; size: number }
@@ -80,6 +87,7 @@ function pathStyle(kind: PathLine["kind"]) {
     case "lane-Major": return { color: lane(0.62), dash: 0.012, gap: 0.006, time: 90000 };
     case "lane-Middle": return { color: lane(0.38), dash: 0.012, gap: 0.008, time: 120000 };
     case "lane-Minor": return { color: lane(0.2), dash: 1, gap: 0, time: 0 };
+    case "sea": return { color: FLOW.product, dash: 1, gap: 0, time: 0 };
     default: return { color: hexToRgba(FLOW.cable, 0.5), dash: 1, gap: 0, time: 0 };
   }
 }
@@ -132,7 +140,7 @@ export interface RegionLayer {
   tip: (f: RegionFeature) => string;
   onClick: ((f: RegionFeature) => void) | null;
 }
-interface FlowState { arcs: Arc[]; rings: FlowRing[]; paths: PathLine[]; choke: boolean }
+interface FlowState { arcs: Arc[]; rings: FlowRing[]; paths: PathLine[]; choke: boolean; hot: HotChoke[] }
 
 export interface Engine {
   globe: GlobeInstance;
@@ -163,7 +171,7 @@ function createEngine(): Engine {
   el.className = "globe-mount";
   const live = makeLive();
   const regionLayer: RegionLayer = { iso3: null, features: [], color: () => NO_DATA, tip: () => "", onClick: null };
-  const flowState: FlowState = { arcs: [], rings: [], paths: [], choke: false };
+  const flowState: FlowState = { arcs: [], rings: [], paths: [], choke: false, hot: [] };
   const listeners = new Set<Listener>();
   let builtList: CountryFeature[] = [];
   let detail: DetailLabel[] = [];
@@ -196,7 +204,10 @@ function createEngine(): Engine {
   }
 
   function applyHtml() {
-    globe.htmlElementsData([...(flowState.choke ? CHOKEPOINTS : []), ...detail]);
+    const hot = new Set(flowState.hot.map((h) => h.id));
+    const chokes = flowState.choke ? CHOKEPOINTS : CHOKEPOINTS.filter((c) => hot.has(c.id));
+    globe.htmlElementsData([...chokes, ...detail]);
+    requestAnimationFrame(markHot);
   }
 
   function applyFlows() {
@@ -205,7 +216,11 @@ function createEngine(): Engine {
     applyArrows();
     globe.pathsData(flowState.paths);
     const chokes = flowState.choke ? CHOKEPOINTS : [];
-    globe.ringsData([...chokes, ...flowState.rings]);
+    const hotRings: FlowRing[] = flowState.hot.flatMap((h) => {
+      const c = CHOKEPOINTS.find((x) => x.id === h.id);
+      return c ? [{ lat: c.lat, lng: c.lng, color: FLOW.product, size: 2.2 + 4 * h.share }] : [];
+    });
+    globe.ringsData([...chokes.filter((c) => !flowState.hot.some((h) => h.id === c.id)), ...hotRings, ...flowState.rings]);
     applyHtml();
     requestAnimationFrame(updateLabelVisibility);
   }
@@ -264,12 +279,26 @@ function createEngine(): Engine {
     }
   }
 
+  /** Chokepoints the shown product's sea trade crosses: coloured, with their share. */
+  function markHot() {
+    for (const c of CHOKEPOINTS) {
+      const lab = labelEls.get(c.id);
+      if (!lab) continue;
+      const h = flowState.hot.find((x) => x.id === c.id);
+      lab.classList.toggle("hot", !!h);
+      const share = lab.querySelector("b");
+      if (share) share.textContent = h ? `${Math.round(h.share * 100)}%` : "";
+      lab.title = h ? h.tip : c.oil ? `${c.name} · oil ${c.oil}` : c.name;
+    }
+  }
+
   function chokeLabel(c: Chokepoint) {
     const lab = document.createElement("div");
     labelEls.set(c.id, lab);
     lab.className = "choke-label";
-    lab.innerHTML = `<i></i><span>${c.name}</span>`;
+    lab.innerHTML = `<i></i><span>${c.name}<b></b></span>`;
     lab.title = c.oil ? `${c.name} · oil ${c.oil}` : c.name;
+    requestAnimationFrame(markHot);
     lab.style.pointerEvents = "auto";
     lab.onclick = (ev) => {
       ev.stopPropagation();
@@ -373,6 +402,8 @@ function createEngine(): Engine {
         const alpha = arcAlpha(a);
         const color = FLOW[a.kind] ?? a.color;
         if (hoverArc && a !== hoverArc) return hexToRgba(color, 0.12);
+        // Product arcs step back: the sea lanes under them carry the story.
+        if (a.kind === "product") return hexToRgba(color, 0.5);
         return isTrade(a) ? hexToRgba(color, 1) : [hexToRgba(color, alpha * 0.35), hexToRgba(color, alpha)];
       })
       .arcStroke((d: object) => arcStroke(d as Arc))
@@ -401,13 +432,16 @@ function createEngine(): Engine {
       .pathPointLat((p: unknown) => (p as [number, number])[1])
       .pathPointLng((p: unknown) => (p as [number, number])[0])
       .pathPointAlt(BASE_ALT + 0.001)
-      .pathStroke(null)
-      .pathColor((d: object) => pathStyle((d as PathLine).kind).color)
+      .pathStroke((d: object) => ((d as PathLine).kind === "sea" ? 1.5 + 4.5 * Math.sqrt((d as PathLine).weight ?? 0) : null)) // pixels
+      .pathColor((d: object) => {
+        const p = d as PathLine;
+        return p.kind === "sea" ? hexToRgba(FLOW.product, 0.6 + 0.4 * (p.weight ?? 0)) : pathStyle(p.kind).color;
+      })
       .pathDashLength((d: object) => pathStyle((d as PathLine).kind).dash)
       .pathDashGap((d: object) => pathStyle((d as PathLine).kind).gap)
       .pathDashAnimateTime((d: object) => pathStyle((d as PathLine).kind).time)
       .pathTransitionDuration(0)
-      .pathLabel((d: object) => `<div class="globe-tip"><div class="tip-name">${(d as PathLine).name}</div></div>`)
+      .pathLabel((d: object) => `<div class="globe-tip">${(d as PathLine).tip ?? `<div class="tip-name">${(d as PathLine).name}</div>`}</div>`)
       .ringLat("lat")
       .ringLng("lng")
       .ringColor((d: object) => {
@@ -655,7 +689,7 @@ export function releaseEngine(panelId: string) {
       e.camSync = false;
       e.live.onArcClick = null;
       e.live.onCountryClick = null;
-      e.setFlows({ arcs: [], rings: [], paths: [], choke: false });
+      e.setFlows({ arcs: [], rings: [], paths: [], choke: false, hot: [] });
       e.setRegionLayer(null);
     }
 }

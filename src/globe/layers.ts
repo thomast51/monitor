@@ -5,7 +5,9 @@ import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
 import { centroid, COMMODITIES, FLOW_COLORS, productLabel, productTrade, type Flow, type ProductTrade } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
-import type { Arc, Engine, FlowRing, PathLine } from "./engine";
+import type { Arc, Engine, FlowRing, HotChoke, PathLine } from "./engine";
+import { seaPicture } from "../lib/seaRoutes";
+import { CHOKEPOINTS } from "../lib/flows";
 
 /** Arcs drawn per commodity: more becomes unreadable. */
 const MAX_ARCS = 70;
@@ -79,6 +81,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   const tradeIso = layers.trade && focus && selection.includes(focus) ? focus : null;
   const trade = useTrade(tradeIso);
   const product = useProduct(layers.product ? hs : null);
+  const sea = useMemo(() => (layers.product && product.data ? seaPicture(product.data.routes) : null), [layers.product, product.data]);
 
   const paths = useMemo(() => {
     const out: PathLine[] = [];
@@ -89,8 +92,30 @@ export function useFlowLayers(engine: Engine): LayerStatus {
     if (layers.cables && cables.data) {
       for (const c of cables.data) for (const p of c.paths) out.push({ kind: "cable", name: c.name, points: p });
     }
+    if (sea) {
+      const max = Math.max(1, ...sea.lanes.map((l) => l.value));
+      const name = productLabel(hs);
+      for (const l of sea.lanes)
+        out.push({
+          kind: "sea",
+          name,
+          weight: l.value / max,
+          points: l.points.map(([lat, lng]) => [lng, lat] as [number, number]),
+          tip: `<div class="tip-metric">${name} by sea</div><div class="tip-value">$${fmtBig(l.value)}<span> · ${Math.round(l.share * 100)}% of the main routes</span></div>`,
+        });
+    }
     return out;
-  }, [layers.lanes, layers.cables, lanes.data, cables.data]);
+  }, [layers.lanes, layers.cables, lanes.data, cables.data, sea, hs]);
+  const hot = useMemo<HotChoke[]>(() => {
+    if (!sea) return [];
+    const name = productLabel(hs);
+    return sea.chokes.map((c) => ({
+      id: c.id,
+      share: c.share,
+      tip: `${CHOKEPOINTS.find((x) => x.id === c.id)?.name ?? c.id} · ${name}: about ${Math.round(c.share * 100)}% of the main routes by sea ($${fmtBig(c.value)})`,
+    }));
+  }, [sea, hs]);
+  useEffect(() => setFlows({ hot }), [hot, setFlows]);
 
   const arcs = useMemo(() => {
     const out: Arc[] = [];

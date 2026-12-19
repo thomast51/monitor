@@ -1,10 +1,11 @@
 // Flows: the tables behind the globe's flow layers.
 import { useCsv } from "../lib/csvExport";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore, type FlowsTab, useStoreApi } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
 import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productLabel, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
 import { useProduct } from "../globe/layers";
+import { seaPicture } from "../lib/seaRoutes";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -394,6 +395,7 @@ function ProductView() {
   const total = rows.reduce((a, r) => a + r.value, 0);
   const max = rows[0]?.value ?? 1;
   const color = side === "importers" ? FLOW_COLORS.imports : FLOW_COLORS.product;
+  const sea = useMemo(() => (data ? seaPicture(data.routes) : null), [data]);
   return (
     <div className="flows-body">
       <ProductPicker hs={hs} onPick={setProduct} />
@@ -408,6 +410,25 @@ function ProductView() {
       </p>
       {loading && <Loader label={`Asking UN Comtrade about ${name.toLowerCase()} (about ten requests the first time)…`} />}
       {error && <p className="err pad">{error}</p>}
+      {sea && sea.chokes.length > 0 && (
+        <div className="sea-passages">
+          <span className="muted">By sea, the main routes pass through</span>
+          {sea.chokes.slice(0, 6).map((c) => {
+            const cp = CHOKEPOINTS.find((x) => x.id === c.id);
+            return (
+              <button
+                key={c.id}
+                className="chip"
+                title={`About ${Math.round(c.share * 100)}% of the main routes' sea trade, $${fmtBig(c.value)}`}
+                onClick={() => cp && store.getState().flyToPoint(cp.lat, cp.lng)}
+              >
+                {cp?.name ?? c.id} <b>{Math.round(c.share * 100)}%</b>
+              </button>
+            );
+          })}
+          {sea.overLand > 0 && <span className="muted">· {Math.round((sea.overLand / (sea.overLand + sea.bySea)) * 100)}% goes between neighbours or across one sea (not traced)</span>}
+        </div>
+      )}
       {data && (
         <>
           <div className="seg small">
