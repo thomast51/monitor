@@ -6,8 +6,12 @@
 #
 # Versions: each main build is <major>.<minor>.<run number> (from the version
 # in tauri.conf.json), a tag v1.2.3 builds 1.2.3. With the secret
-# TAURI_SIGNING_PRIVATE_KEY set, builds also carry signed update files and a
-# latest.json, which installed apps check to offer the update.
+# TAURI_SIGNING_PRIVATE_KEY set, builds also carry signed update files.
+#
+# Updates come from tagged releases only: their latest.json is what installed
+# apps check (releases/latest/download/latest.json). The rolling "latest"
+# build carries a copy of the newest release's latest.json, not its own, for
+# apps up to 1.0.1, which check that address.
 name: Build
 
 on:
@@ -46,6 +50,10 @@ jobs:
             gh release create "$TAG" --repo "$REPO" --target "$GITHUB_SHA" --prerelease \
               --title "Monitor (latest build)" \
               --notes "Built from ${GITHUB_SHA::7} on $(date -u '+%Y-%m-%d %H:%M UTC'). Windows: the .exe (or .msi). macOS: the .dmg."
+            # Older apps look for updates here: point them at the newest release.
+            if gh release download --repo "$REPO" --pattern latest.json --dir stable 2>/dev/null; then
+              gh release upload "$TAG" stable/latest.json --repo "$REPO" --clobber
+            fi
           fi
           echo "id=$(gh release view "$TAG" --repo "$REPO" --json databaseId -q .databaseId)" >> "$GITHUB_OUTPUT"
 
@@ -110,3 +118,20 @@ jobs:
           args: ${{ matrix.args }}
           # The update installs the same kind of installer as the .exe download.
           updaterJsonPreferNsis: true
+          # Only tagged releases offer themselves as updates.
+          includeUpdaterJson: ${{ startsWith(github.ref, 'refs/tags/v') }}
+
+  # A new release also refreshes the copy that older apps read.
+  point-old-apps:
+    name: Point older apps at this release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          gh release download "$TAG" --repo "$REPO" --pattern latest.json --dir rel
+          gh release upload latest rel/latest.json --repo "$REPO" --clobber || echo "No rolling release to update"
