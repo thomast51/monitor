@@ -102,6 +102,8 @@ pub fn run() {
             flows::route_products,
             snapshot::snapshot,
             export::save_csv,
+            export::save_dashboard,
+            export::print_window,
             comtrade_key::comtrade_key_status,
             comtrade_key::set_comtrade_key,
             detail::globe_detail,

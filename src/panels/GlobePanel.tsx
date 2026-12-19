@@ -42,7 +42,9 @@ function releaseOnClose() {
 
 export function GlobePanel() {
   const store = useStoreApi();
-  const panelId = usePanel().id || "globe";
+  const panel = usePanel();
+  const panelId = panel.id || "globe";
+  const camSync = panel.params.camSync === true;
   const engine = useMemo(() => acquireEngine(panelId), [panelId]);
   const live = engine.live;
   // Clicks on this globe select into this panel's link group.
@@ -98,6 +100,11 @@ export function GlobePanel() {
       .sort((a, b) => b[1][1] - a[1][1])
       .map(([iso, [y, v]]) => [countryName(iso), iso, y, v, ranks.get(iso)]),
   }));
+
+  // Tab menu: move together with the other synced globes.
+  useEffect(() => {
+    engine.camSync = camSync;
+  }, [engine, camSync]);
 
   // Borrow the shared globe while this panel is mounted.
   useEffect(() => (mountRef.current ? engine.attach(mountRef.current) : undefined), [engine]);

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { mainStore } from "../state/store";
 import { PanelBoundary } from "../components/PanelBoundary";
 import {
@@ -9,7 +9,8 @@ import {
   type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
 } from "dockview-react";
-import { PanelShell, useLinkParam } from "./PanelShell";
+import { PanelShell, useParams } from "./PanelShell";
+import { TabMenu } from "./TabMenu";
 import { LinkChip } from "./LinkChip";
 import { AddPanelButton } from "./AddPanelMenu";
 import { isTauri } from "@tauri-apps/api/core";
@@ -53,11 +54,22 @@ function Themed({ C }: { C: React.FunctionComponent }) {
 
 /** The tab: its title plus the link-group chip. */
 function Tab(props: IDockviewPanelHeaderProps) {
-  const link = useLinkParam(props.api, (props.params as { link?: string })?.link);
+  const params = useParams(props.api, props.params as Record<string, unknown>);
+  const link = (params.link as string | undefined) ?? "a";
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
-    <div className="atlas-tab">
+    <div
+      className="atlas-tab"
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        props.api.setActive();
+        setMenu({ x: e.clientX, y: e.clientY });
+      }}
+    >
       <LinkChip panelId={props.api.id} link={link} />
       <DockviewDefaultTab {...props} />
+      {menu && <TabMenu panelId={props.api.id} link={link} params={params} at={menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }
@@ -65,9 +77,10 @@ function Tab(props: IDockviewPanelHeaderProps) {
 /** Dock panel content: re-keyed by link group, so a panel moved to another
  *  group starts cleanly from that group's state. */
 function Panel({ kind, C, props }: { kind: PanelKind; C: React.FunctionComponent; props: IDockviewPanelProps }) {
-  const link = useLinkParam(props.api, (props.params as { link?: string })?.link);
+  const params = useParams(props.api, props.params as Record<string, unknown>);
+  const link = (params.link as string | undefined) ?? "a";
   return (
-    <PanelShell key={link} id={props.api.id} kind={kind} link={link}>
+    <PanelShell key={link} id={props.api.id} kind={kind} link={link} params={params}>
       <PanelBoundary name={kind}>
         <Themed C={C} />
       </PanelBoundary>

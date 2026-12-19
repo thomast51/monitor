@@ -144,6 +144,8 @@ export interface Engine {
   regionLayer: RegionLayer;
   /** The link group's store this globe selects into (set by its panel). */
   store: AppStore | null;
+  /** Moves together with the other globes that have it on (tab menu). */
+  camSync: boolean;
   refresh(): void;
   refreshArcs(): void;
   refreshDetail(): void;
@@ -179,7 +181,7 @@ function createEngine(): Engine {
 
   const globe = new Globe(el, { rendererConfig: { antialias: true } });
   const arrows = createArrows(globe);
-  const e = { store: null as AppStore | null };
+  const e = { store: null as AppStore | null, camSync: false };
 
   function applyPolygons() {
     const iso = regionLayer.features.length ? regionLayer.iso3 : null;
@@ -289,7 +291,10 @@ function createEngine(): Engine {
         console.warn("[globe] refused camera move", JSON.stringify(pov), new Error().stack?.split("\n").slice(2, 6).join(" | "));
         return globe;
       }
-      return set(pov, ms);
+      const r = set(pov, ms);
+      // Fly-to and reset move the synced globes the same way.
+      if (e.camSync && !syncing) followMe(engine, pov, ms ?? 0);
+      return r;
     };
   }
 
@@ -422,6 +427,8 @@ function createEngine(): Engine {
     globe.controls().addEventListener("change", () => {
       updateLabelVisibility();
       scheduleDetail();
+      // Dragging and zooming by hand: the synced globes follow at once.
+      if (e.camSync && !syncing && el.isConnected) followMe(engine, globe.pointOfView(), 0);
     });
     // Programmatic camera moves (fly-to, reset) do not always fire "change".
     setInterval(() => {
@@ -525,6 +532,24 @@ function createEngine(): Engine {
     set store(s) {
       e.store = s;
     },
+    get camSync() {
+      return e.camSync;
+    },
+    set camSync(on) {
+      e.camSync = on;
+      // Joining: take the view of a globe already synced.
+      if (on) {
+        const lead = [...pool.keys()].find((o) => o !== engine && o.camSync && o.el.isConnected) ?? [...pool.keys()].find((o) => o !== engine && o.camSync);
+        if (lead) {
+          syncing = true;
+          try {
+            globe.pointOfView(lead.globe.pointOfView(), 400);
+          } finally {
+            syncing = false;
+          }
+        }
+      }
+    },
     refresh,
     refreshArcs,
     refreshDetail,
@@ -582,6 +607,24 @@ function createEngine(): Engine {
   return engine;
 }
 
+// ---------- Camera sync between globes ----------
+
+/** Set while a synced move is applied, so followers do not echo it. */
+let syncing = false;
+function followMe(from: Engine, pov: { lat?: number; lng?: number; altitude?: number }, ms: number) {
+  syncing = true;
+  try {
+    // Hidden ones too (a tab behind another): they are in step when shown.
+    for (const o of pool.keys()) if (o !== from && o.camSync) o.globe.pointOfView(pov, o.el.isConnected ? ms : 0);
+  } finally {
+    syncing = false;
+  }
+}
+
+export function forEachEngine(f: (e: Engine) => void) {
+  for (const e of pool.keys()) f(e);
+}
+
 // ---------- Pool: one engine per globe panel ----------
 
 const hot = import.meta.hot?.data as { pool?: Map<Engine, string | null> } | undefined;
@@ -609,6 +652,7 @@ export function releaseEngine(panelId: string) {
     if (id === panelId) {
       pool.set(e, null);
       e.store = null;
+      e.camSync = false;
       e.live.onArcClick = null;
       e.live.onCountryClick = null;
       e.setFlows({ arcs: [], rings: [], paths: [], choke: false });

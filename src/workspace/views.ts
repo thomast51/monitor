@@ -49,6 +49,16 @@ export function saveView(name: string) {
   changed();
 }
 
+/** Adds a view from a dashboard file (a free name is found if taken). */
+export function importView(name: string, layout: SerializedDockview): string {
+  const base = name.trim().slice(0, 20) || "Imported";
+  let n = base;
+  for (let i = 2; findView(n); i++) n = `${base} ${i}`;
+  views = [...views, { name: n, layout }];
+  changed();
+  return n;
+}
+
 export function applyView(name: string): boolean {
   const v = findView(name);
   if (!v) return false;

@@ -253,6 +253,46 @@ export function addUnlinkedAt(kind: PanelKind, x: number, y: number, from: strin
   return true;
 }
 
+/** Renames a tab (empty: back to its default name). Saved with the layout. */
+export function renamePanel(id: string, title: string) {
+  const p = dock?.getPanel(id);
+  const kind = kindOf(id);
+  if (!p || !kind) return;
+  p.api.setTitle(title.trim().slice(0, 40) || titleOf(id, kind));
+  changed();
+}
+
+/** A copy of a tab beside it: in the same colour, or unlinked (starting from
+ *  what it shows). Panel settings (camera sync…) come along. */
+export function duplicatePanel(id: string, unlinked: boolean) {
+  const p = dock?.getPanel(id);
+  const kind = kindOf(id);
+  if (!p || !kind) return;
+  const from = linkOf(p);
+  let scope = from;
+  if (unlinked) {
+    scope = `p:${kind}-${Date.now().toString(36)}`;
+    scopeStore(scope).setState(pickShared(scopeStore(from).getState()));
+  }
+  const copy = addInstance(kind, { scope, group: p.group });
+  if (copy) {
+    const { link: _l, ...rest } = (p.params ?? {}) as Record<string, unknown>;
+    if (Object.keys(rest).length) copy.api.updateParameters({ ...rest, link: scope });
+    copy.api.setActive();
+  }
+}
+
+/** Sets one of a tab's own settings (kept in its params, saved with the layout). */
+export function setPanelParam(id: string, key: string, value: unknown) {
+  const p = dock?.getPanel(id);
+  if (!p) return;
+  p.api.updateParameters({ ...((p.params ?? {}) as object), [key]: value });
+  changed();
+}
+
+/** A panel's tab title. */
+export const panelTitle = (id: string) => dock?.getPanel(id)?.title ?? id;
+
 /**
  * Moves a panel to another link group. "unlinked" gives it a private scope,
  * starting from what it showed, so nothing jumps.
@@ -267,7 +307,7 @@ export function setPanelLink(panelId: string, link: string | "unlinked") {
   if (link === "unlinked") to = `p:${panelId}-${Date.now().toString(36)}`;
   if (!hasScope(to) || (isLink(to) && !usedScopes().includes(to))) scopeStore(to).setState(pickShared(scopeStore(from).getState()));
   if (to === from) return;
-  p.api.updateParameters({ link: to });
+  p.api.updateParameters({ ...((p.params ?? {}) as object), link: to });
   changed();
   activeChanged();
 }

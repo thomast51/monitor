@@ -5,16 +5,17 @@ import { ScopeContext, scopeStore } from "../state/store";
 import type { PanelKind } from "./panels";
 import { activatePanel, activeScope, onActiveScope } from "./dock";
 
-export const PanelContext = createContext<{ id: string; kind: PanelKind | null; link: string }>({ id: "", kind: null, link: "a" });
+type Params = Record<string, unknown>;
+export const PanelContext = createContext<{ id: string; kind: PanelKind | null; link: string; params: Params }>({ id: "", kind: null, link: "a", params: {} });
 export const usePanel = () => useContext(PanelContext);
 
-export function PanelShell({ id, kind, link, children }: { id: string; kind: PanelKind; link: string; children: ReactNode }) {
+export function PanelShell({ id, kind, link, params, children }: { id: string; kind: PanelKind; link: string; params?: Params; children: ReactNode }) {
   const scope = useMemo(() => ({ id: link, store: scopeStore(link) }), [link]);
-  const panel = useMemo(() => ({ id, kind, link }), [id, kind, link]);
+  const panel = useMemo(() => ({ id, kind, link, params: params ?? {} }), [id, kind, link, params]);
   return (
     <PanelContext.Provider value={panel}>
       <ScopeContext.Provider value={scope}>
-        <div className="panel-shell" data-scope={link} onPointerDownCapture={() => activatePanel(id)}>
+        <div className="panel-shell" data-scope={link} data-panel={id} onPointerDownCapture={() => activatePanel(id)}>
           {children}
         </div>
       </ScopeContext.Provider>
@@ -28,6 +29,16 @@ export function ActiveScope({ children }: { children: ReactNode }) {
   useEffect(() => onActiveScope(setId), []);
   const scope = useMemo(() => ({ id, store: scopeStore(id) }), [id]);
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>;
+}
+
+/** A dock panel's params, kept current. */
+export function useParams(api: { onDidParametersChange: (f: (p: Params) => void) => { dispose: () => void } }, initial: Params | undefined) {
+  const [params, setParams] = useState<Params>(initial ?? {});
+  useEffect(() => {
+    const d = api.onDidParametersChange((p) => setParams({ ...(p ?? {}) }));
+    return () => d.dispose();
+  }, [api]);
+  return params;
 }
 
 /** A dock panel's link, kept current when it changes (tab chip). */
