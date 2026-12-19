@@ -9,6 +9,16 @@ export interface IndicatorData {
   series: Record<string, [number, number][]>;
 }
 
+/** A dated event from a country's Wikidata timeline. */
+export interface CountryEvent {
+  /** "1976-03-24", "1976-03" or "1976". */
+  date: string;
+  end: string | null;
+  kind: "election" | "coup" | "conflict" | "revolution" | "crisis";
+  label: string;
+  url: string;
+}
+
 export interface Notes {
   title: string;
   summary: string;
@@ -38,6 +48,7 @@ export interface NewsFeed {
 export const api = {
   indicator: (code: string) => invoke<IndicatorData>("wb_indicator", { code }),
   notes: (title: string) => invoke<Notes>("wiki_notes", { title }),
+  events: (iso3: string) => invoke<CountryEvent[]>("country_events", { iso3 }),
   news: (terms: string[], category: string | null) =>
     invoke<NewsFeed>("news_feed", { terms, category }),
 };

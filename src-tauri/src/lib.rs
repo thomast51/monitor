@@ -5,6 +5,7 @@ mod macro_data;
 mod snapshot;
 mod detail;
 mod export;
+mod events;
 mod regions;
 mod markets;
 mod news;
@@ -102,6 +103,7 @@ pub fn run() {
             flows::route_products,
             snapshot::snapshot,
             export::save_csv,
+            events::country_events,
             export::save_dashboard,
             export::print_window,
             comtrade_key::comtrade_key_status,

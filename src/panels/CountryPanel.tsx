@@ -3,7 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { EChartsOption } from "echarts";
 import { useStore, useStoreApi } from "../state/store";
 import { useIndicator, useIndicators } from "../lib/hooks";
-import { api, latest, type IndicatorData, type Notes } from "../lib/api";
+import { api, latest, type CountryEvent, type IndicatorData, type Notes } from "../lib/api";
 import { BY_ISO, GROUPS, countryName, wikiTitle } from "../lib/countries";
 import { PROFILE_CODES, metricByCode } from "../lib/metrics";
 import { fmtAxis, fmtValue } from "../lib/format";
@@ -25,6 +25,102 @@ function rankOf(d: IndicatorData, iso: string): [number, number] | null {
   vals.sort((a, b) => b[1] - a[1]);
   const i = vals.findIndex(([c]) => c === iso);
   return i < 0 ? null : [i + 1, vals.length];
+}
+
+// ---------- Timeline (Wikidata events) ----------
+
+type Kind = CountryEvent["kind"];
+export const EVENT_KINDS: { kind: Kind; label: string; color: string }[] = [
+  { kind: "election", label: "Elections", color: "#7A7368" },
+  { kind: "conflict", label: "Wars", color: "#C8442B" },
+  { kind: "coup", label: "Coups", color: "#8A63C9" },
+  { kind: "revolution", label: "Revolutions", color: "#B5651D" },
+  { kind: "crisis", label: "Crises", color: "#C99A1E" },
+];
+const KIND = Object.fromEntries(EVENT_KINDS.map((k) => [k.kind, k])) as Record<Kind, (typeof EVENT_KINDS)[number]>;
+const year = (d: string) => +d.slice(0, 4);
+
+/** Bands and lines for the history chart, on its year axis. */
+function eventMarks(events: CountryEvent[], years: number[], shown: Set<Kind>) {
+  if (!years.length) return {};
+  const lo = years[0], hi = years[years.length - 1];
+  // A category axis reads numbers as positions, not years: give the index
+  // of the nearest year shown.
+  const snap = (y: number) => {
+    let best = 0;
+    years.forEach((x, i) => Math.abs(x - y) < Math.abs(years[best] - y) && (best = i));
+    return best;
+  };
+  const areas: object[] = [];
+  const lines: object[] = [];
+  for (const e of events) {
+    if (!shown.has(e.kind)) continue;
+    const a = year(e.date), b = e.end ? year(e.end) : a;
+    if (b < lo || a > hi) continue;
+    const c = KIND[e.kind].color;
+    if (e.kind === "election") {
+      lines.push({ xAxis: snap(a), lineStyle: { color: c, type: "dashed", width: 1, opacity: 0.85 }, label: { show: false }, name: e.label });
+    } else {
+      const from = snap(Math.max(a, lo));
+      // A one-day event still gets a year's width, so it shows.
+      const to = Math.max(snap(Math.min(b, hi)), Math.min(from + 1, years.length - 1));
+      areas.push([{ xAxis: from, itemStyle: { color: c, opacity: 0.22 }, name: e.label }, { xAxis: to }]);
+    }
+  }
+  return {
+    markArea: { silent: true, label: { show: false }, data: areas },
+    markLine: { silent: true, symbol: "none", data: lines },
+  };
+}
+
+/** The timeline list under the chart, with kind filters. */
+function Timeline({ events, error, loading, shown, setShown }: { events: CountryEvent[] | null; error: string | null; loading: boolean; shown: Set<Kind>; setShown: (s: Set<Kind>) => void }) {
+  const [all, setAll] = useState(false);
+  const list = (events ?? []).filter((e) => shown.has(e.kind)).slice().reverse();
+  const counts = new Map<Kind, number>();
+  for (const e of events ?? []) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
+  return (
+    <section className="timeline">
+      <div className="section-title">
+        Timeline <span className="muted">· since 1960, from Wikidata</span>
+      </div>
+      <div className="timeline-kinds">
+        {EVENT_KINDS.map((k) => (
+          <button
+            key={k.kind}
+            className={shown.has(k.kind) ? "on" : ""}
+            disabled={!counts.get(k.kind)}
+            onClick={() => {
+              const next = new Set(shown);
+              if (next.has(k.kind)) next.delete(k.kind);
+              else next.add(k.kind);
+              setShown(next);
+            }}
+          >
+            <i style={{ background: k.color }} />
+            {k.label} {counts.get(k.kind) ? <em>{counts.get(k.kind)}</em> : null}
+          </button>
+        ))}
+      </div>
+      {loading && <Loader compact label="Loading the timeline from Wikidata…" />}
+      {error && <p className="err">Timeline unavailable: {error}</p>}
+      {events && !events.length && <p className="muted">No dated events on Wikidata for this country.</p>}
+      <ol className="timeline-list">
+        {list.slice(0, all ? undefined : 12).map((e) => (
+          <li key={e.url + e.date} onClick={() => void openUrl(e.url)} title="Open on Wikipedia">
+            <span className="tl-date">{e.date}{e.end && e.end !== e.date ? `–${e.end.slice(0, 4)}` : ""}</span>
+            <i style={{ background: KIND[e.kind].color }} />
+            <span className="tl-label">{e.label}</span>
+          </li>
+        ))}
+      </ol>
+      {list.length > 12 && (
+        <button className="link" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${list.length}`}
+        </button>
+      )}
+    </section>
+  );
 }
 
 function medianByYear(d: IndicatorData): Map<number, number> {
@@ -72,6 +168,24 @@ export function CountryPanel() {
     };
   }, [focus]);
 
+  // Timeline events (Wikidata), on the chart and listed under it.
+  const [events, setEvents] = useState<CountryEvent[] | null>(null);
+  const [eventsErr, setEventsErr] = useState<string | null>(null);
+  const [shown, setShown] = useState<Set<Kind>>(() => new Set(EVENT_KINDS.map((k) => k.kind)));
+  useEffect(() => {
+    setEvents(null);
+    setEventsErr(null);
+    if (!focus) return;
+    let alive = true;
+    api.events(focus).then(
+      (e) => alive && setEvents(e),
+      (e) => alive && setEventsErr(String(e)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [focus]);
+
   const chart: EChartsOption | null = useMemo(() => {
     if (!focus || !active) return null;
     const own = active.series[focus] ?? [];
@@ -90,11 +204,18 @@ export function CountryPanel() {
       xAxis: { type: "category", data: years, boundaryGap: false },
       yAxis: { type: "value", scale: true, axisLabel: { formatter: (v: number) => fmtAxis(v, metric?.unit) } },
       series: [
-        { name: countryName(focus), type: "line", data: years.map((y) => ownMap.get(y) ?? null), lineStyle: { color: VERMILION, width: 2 }, itemStyle: { color: VERMILION } },
+        {
+          name: countryName(focus),
+          type: "line",
+          data: years.map((y) => ownMap.get(y) ?? null),
+          lineStyle: { color: VERMILION, width: 2 },
+          itemStyle: { color: VERMILION },
+          ...eventMarks(events ?? [], years, shown),
+        },
         { name: "World median", type: "line", data: years.map((y) => med.get(y) ?? null), lineStyle: { color: GRAPHITE, type: "dashed", width: 1 }, itemStyle: { color: GRAPHITE } },
       ],
     };
-  }, [focus, active, range, metric?.unit]);
+  }, [focus, active, range, metric?.unit, events, shown]);
 
   if (!focus) {
     return (
@@ -163,6 +284,8 @@ export function CountryPanel() {
         </div>
         {chart ? <EChart option={chart} className="chart chart-md" /> : <div className="chart chart-md"><Loader label={`Loading ${metric?.label ?? "data"}…`} /></div>}
       </section>
+
+      <Timeline events={events} error={eventsErr} loading={!events && !eventsErr} shown={shown} setShown={setShown} />
 
       <CountryDossier iso3={focus} />
 
