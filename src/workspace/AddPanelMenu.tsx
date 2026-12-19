@@ -4,7 +4,8 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { IDockviewHeaderActionsProps } from "dockview-react";
 import { PANELS, type PanelKind } from "./panels";
-import { addInstance, linkOf } from "./dock";
+import { addInstance, hasInstance, linkOf } from "./dock";
+import { pickShared, scopeStore } from "../state/store";
 
 const ORDER: PanelKind[] = ["globe", "country", "regions", "compare", "versus", "ranking", "workbench", "flows", "news", "watchlist", "chart", "quote", "sectors", "correlation", "yields", "calendar"];
 
@@ -13,7 +14,7 @@ export function AddPanelButton({ group, activePanel }: Pick<IDockviewHeaderActio
   return (
     <>
       <button
-        title="Add a panel here (each one can follow its own link group)"
+        title="Add a panel here. A second one of a kind in the same colour starts unlinked: it can show something else."
         onClick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
           setMenu(menu ? null : { x: Math.min(r.left, window.innerWidth - 220), y: r.bottom + 4 });
@@ -30,7 +31,14 @@ export function AddPanelButton({ group, activePanel }: Pick<IDockviewHeaderActio
                 <button
                   key={k}
                   onClick={() => {
-                    addInstance(k, { group, scope: linkOf(activePanel) });
+                    // A second panel of a kind in the same colour would only
+                    // mirror the first: it starts unlinked instead.
+                    const link = linkOf(activePanel);
+                    if (hasInstance(k, link)) {
+                      const scope = `p:${k}-${Date.now().toString(36)}`;
+                      scopeStore(scope).setState(pickShared(scopeStore(link).getState()));
+                      addInstance(k, { group, scope })?.api.setActive();
+                    } else addInstance(k, { group, scope: link })?.api.setActive();
                     setMenu(null);
                   }}
                 >

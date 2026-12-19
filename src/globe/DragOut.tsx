@@ -4,9 +4,9 @@
 // globe. Esc cancels.
 import { useEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useStoreApi } from "../state/store";
+import { useScopeId, useStoreApi } from "../state/store";
 import { countryName } from "../lib/countries";
-import { openPanel, openPanelAt } from "../workspace/dock";
+import { addUnlinkedAt, openPanel, openPanelAt } from "../workspace/dock";
 import type { Engine } from "./engine";
 
 /** How long to hold before the country comes loose. */
@@ -16,6 +16,7 @@ const HOLD_SLOP = 6;
 
 export function useCountryDragOut(wrap: RefObject<HTMLElement | null>, engine: Engine) {
   const store = useStoreApi();
+  const scope = useScopeId();
   const [ghost, setGhost] = useState<{ iso3: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -76,10 +77,13 @@ export function useCountryDragOut(wrap: RefObject<HTMLElement | null>, engine: E
         // No stopPropagation: the orbit controls must see the release, or
         // they keep thinking the button is down.
         const s = store.getState();
-        if (!s.selection.includes(iso3)) s.setSelection([iso3]);
-        s.setFocus(iso3);
         const r = el.getBoundingClientRect();
         const overGlobe = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+        // Dropped on the dock while a Country tab is already open: a new
+        // tab for this country, unlinked, so both countries stay on screen.
+        if (!overGlobe && addUnlinkedAt("country", ev.clientX, ev.clientY, scope, { focus: iso3, selection: [iso3] })) return;
+        if (!s.selection.includes(iso3)) s.setSelection([iso3]);
+        s.setFocus(iso3);
         if (overGlobe) openPanel("country");
         else openPanelAt("country", ev.clientX, ev.clientY);
       };
@@ -94,7 +98,7 @@ export function useCountryDragOut(wrap: RefObject<HTMLElement | null>, engine: E
     };
     el.addEventListener("pointerdown", down, true);
     return () => el.removeEventListener("pointerdown", down, true);
-  }, [wrap, engine, store]);
+  }, [wrap, engine, store, scope]);
 
   return ghost
     ? createPortal(

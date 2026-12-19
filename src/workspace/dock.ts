@@ -155,6 +155,9 @@ function instances(kind: PanelKind): { id: string; link: string; panel?: IDockvi
   return out;
 }
 
+/** Is there a panel of this kind in this link group? */
+export const hasInstance = (kind: PanelKind, link: string) => instances(kind).some((i) => i.link === link);
+
 function focus(inst: { id: string; panel?: IDockviewPanel }) {
   const po = poppedOut.get(inst.id);
   if (po) void WebviewWindow.getByLabel(po.label).then((w) => w?.setFocus());
@@ -211,6 +214,24 @@ export function openPanelAt(kind: PanelKind, x: number, y: number, scope: string
     return;
   }
   addInstance(kind, { scope, group });
+}
+
+/**
+ * Adds a new, unlinked panel of this kind in the tab group under a screen
+ * point: it starts from `from`'s state plus `patch` (a second Country tab
+ * showing another country, say). Returns false when there is no tab group
+ * there, or no panel of this kind yet (then the usual opening applies).
+ */
+export function addUnlinkedAt(kind: PanelKind, x: number, y: number, from: string, patch: Partial<SharedState>): boolean {
+  if (!dock || !instances(kind).length) return false;
+  const target = document.elementFromPoint(x, y);
+  const group = target && dock.groups.find((g) => g.element.contains(target));
+  if (!group) return false;
+  const scope = `p:${kind}-${Date.now().toString(36)}`;
+  scopeStore(scope).setState({ ...pickShared(scopeStore(from).getState()), ...patch });
+  addInstance(kind, { scope, group })?.api.setActive();
+  changed();
+  return true;
 }
 
 /**
