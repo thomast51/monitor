@@ -20,7 +20,7 @@ import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
 import { PERIODS, type Period } from "../lib/worldMarkets";
 import type { GlobeMode } from "../state/store";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS", "HELP", "ABOUT", "SOURCES", "VS"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS", "HELP", "ABOUT", "SOURCES", "SETTINGS", "VS"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
@@ -158,6 +158,7 @@ export function describe(p: Parsed): string | null {
   const yrs = p.range ? ` · ${p.range[0] ?? ""}–${p.range[1] ?? "now"}` : "";
 
   if (k.has("HELP")) return "Shortcuts and gestures";
+  if (k.has("SETTINGS")) return "Settings (UN Comtrade key)";
   if (k.has("ABOUT")) return "About Monitor";
   if (k.has("SOURCES")) return "Data sources and licences";
   if (k.has("NIGHT")) return "Night edition (dark theme)";

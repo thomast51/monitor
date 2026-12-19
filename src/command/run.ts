@@ -11,6 +11,7 @@ export function run(p: Parsed) {
   const cs = p.countries;
 
   if (k.has("HELP")) return openHelp("keys");
+  if (k.has("SETTINGS")) return openHelp("settings");
   if (k.has("ABOUT")) return openHelp("about");
   if (k.has("SOURCES")) return openHelp("sources");
   if (k.has("NIGHT")) return s.setTheme("night");

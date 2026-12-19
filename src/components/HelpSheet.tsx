@@ -71,7 +71,12 @@ const SOURCES: Source[] = [
   { name: "News outlets (RSS)", what: "Headlines, linking to each article", licence: "© each publisher", url: "" },
 ];
 
-const TABS: [HelpTab, string][] = [["keys", "Shortcuts"], ["gestures", "Mouse"], ["sources", "Data sources"], ["settings", "Settings"], ["about", "About"]];
+/** Two sheets, each opened from its own top-bar button. */
+const SHEETS: { title: string; tabs: [HelpTab, string][] }[] = [
+  { title: "Help", tabs: [["keys", "Shortcuts"], ["gestures", "Mouse"]] },
+  { title: "Settings", tabs: [["settings", "Settings"], ["sources", "Data sources"], ["about", "About"]] },
+];
+const sheetOf = (t: HelpTab) => SHEETS.find((s) => s.tabs.some(([k]) => k === t))!;
 
 interface KeyStatus { set: boolean; hint: string | null }
 
@@ -166,7 +171,7 @@ export function HelpSheet() {
       if (e.key === "Escape") setTab(null);
       else if (e.key === "?" && !typing && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
-        setTab((t) => (t ? null : "keys"));
+        setTab((t) => (t && sheetOf(t).title === "Help" ? null : "keys"));
       }
     };
     window.addEventListener(HELP_OPEN, onOpen);
@@ -195,12 +200,12 @@ export function HelpSheet() {
     <div className="help-scrim" onMouseDown={(e) => e.target === e.currentTarget && setTab(null)}>
       <div className="help-sheet" role="dialog" aria-label="Help">
         <header>
-          <span className="kicker">Monitor · The Atlas Desk</span>
+          <span className="kicker">Monitor · {sheetOf(tab).title}</span>
           <button className="help-x" onClick={() => setTab(null)} title="Close (Esc)">
             ×
           </button>
           <nav>
-            {TABS.map(([k, label]) => (
+            {sheetOf(tab).tabs.map(([k, label]) => (
               <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
                 {label}
               </button>

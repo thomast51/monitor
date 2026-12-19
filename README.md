@@ -25,7 +25,7 @@ The first build made after both steps is the one to install by hand; from then o
 
 ## Use
 
-- **?** (or Help in the top bar, or `HELP`, `ABOUT`, `SOURCES`): shortcuts, mouse gestures, the data sources with their licences, and the version.
+- **?** (or Help in the top bar, or `HELP`): shortcuts and mouse gestures. **Settings** in the top bar (or `SETTINGS`, `SOURCES`, `ABOUT`): the UN Comtrade key, the data sources with their licences, and the version and updates.
 - **Ctrl+K** (or `/`): command bar. Examples:
   - `GDP FRA DEU ITA 2000-`
   - `MAP BIRTH`

@@ -161,8 +161,11 @@ export function Dateline() {
         Snap
       </button>
       <ThemeToggle />
-      <button className="dl-theme" title="Shortcuts, gestures, data sources and About (?)" onClick={() => openHelp()}>
+      <button className="dl-theme" title="Shortcuts and mouse gestures (?)" onClick={() => openHelp("keys")}>
         Help <kbd>?</kbd>
+      </button>
+      <button className="dl-theme" title="Settings (UN Comtrade key), data sources and About" onClick={() => openHelp("settings")}>
+        Settings
       </button>
       <button className="dl-command" onClick={() => window.dispatchEvent(new Event("monitor:command"))}>
         Command <kbd>Ctrl K</kbd>
