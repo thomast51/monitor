@@ -49,7 +49,7 @@ const isRegion = (d: object): d is RegionFeature => !!(d as RegionFeature).prope
 // ---------- Flow layers ----------
 
 export interface Arc {
-  kind: "oil" | "lng" | "exports" | "imports";
+  kind: "oil" | "lng" | "exports" | "imports" | "product";
   from: string;
   to: string;
   startLat: number;
@@ -87,7 +87,7 @@ function pathStyle(kind: PathLine["kind"]) {
 const finitePov = (p: { lat?: number; lng?: number; altitude?: number }) =>
   [p.lat, p.lng, p.altitude].every((v) => v == null || Number.isFinite(v)) && (p.altitude == null || p.altitude > 0.02);
 
-const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports";
+const isTrade = (a: Arc) => a.kind === "exports" || a.kind === "imports" || a.kind === "product";
 const baseStroke = (a: Arc) => (isTrade(a) ? 0.32 + 1.05 * a.weight : 0.18 + 0.75 * a.weight);
 
 const toRad = (d: number) => (d * Math.PI) / 180;
@@ -344,7 +344,7 @@ function createEngine(): Engine {
     if (alt != null) return alt;
     const span = angle(a.startLat, a.startLng, a.endLat, a.endLng) / 180;
     // Exports arc high, imports stay low: the two never sit on each other.
-    const wanted = a.kind === "exports" ? 0.05 + 0.24 * span : a.kind === "imports" ? 0.012 + 0.06 * span : 0.04 + 0.2 * span;
+    const wanted = a.kind === "exports" || a.kind === "product" ? 0.05 + 0.24 * span : a.kind === "imports" ? 0.012 + 0.06 * span : 0.04 + 0.2 * span;
     // Long low arcs would dip under the map: raise them just enough. Exports
     // keep a margin above imports on the same route.
     alt = clearAltitude(a.startLat, a.startLng, a.endLat, a.endLng, wanted);

@@ -52,6 +52,8 @@ export interface SharedState {
   marketPeriod: Period;
   /** Futures symbol whose exporters colour the globe in "exposure" mode. */
   exposure: string;
+  /** HS code shown in the Flows Product tab (and on the globe Product layer). */
+  product: string;
   /** Trade route whose products the Flows panel shows. */
   route: Route | null;
   /** Workbench chart settings (metric B "" = none). */
@@ -79,7 +81,7 @@ export interface WorkbenchConfig {
   sizeByPop: boolean;
 }
 
-export type FlowsTab = "oil" | "lng" | "trade" | "choke";
+export type FlowsTab = "oil" | "lng" | "trade" | "choke" | "product";
 
 export interface Actions {
   setMetric: (code: string) => void;
@@ -109,11 +111,13 @@ export interface Actions {
   setChartRange: (key: string) => void;
   /** Shows a trade route's products in the Flows panel (null closes it). */
   setRoute: (r: Route | null) => void;
+  /** Shows a product in the Flows Product tab, with its layer on the globe. */
+  setProduct: (hs: string) => void;
 }
 
 export const SHARED_KEYS: (keyof SharedState)[] = [
   "metric", "selection", "focus", "range", "compareType", "newsCategory", "newsFollowSelection", "flyTarget",
-  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route",
+  "symbol", "watchlist", "chartRange", "layers", "chokepoint", "flowsTab", "theme", "workbench", "globeMode", "marketPeriod", "exposure", "regionView", "route", "product",
 ];
 
 export type AppStore = UseBoundStore<StoreApi<SharedState & Actions>>;
@@ -131,7 +135,8 @@ function createScopeStore(): AppStore {
   symbol: "SPY",
   watchlist: DEFAULT_WATCHLIST,
   chartRange: "6M",
-  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false },
+  layers: { lanes: true, choke: true, cables: false, oil: false, lng: false, trade: false, product: false },
+  product: "8542",
   chokepoint: null,
   flowsTab: "trade",
   theme: "day",
@@ -183,6 +188,7 @@ function createScopeStore(): AppStore {
   removeFavourite: (symbol) => set({ watchlist: get().watchlist.filter((w) => w.symbol !== symbol.toUpperCase()) }),
   setChartRange: (chartRange) => set({ chartRange }),
   setRoute: (route) => set({ route }),
+  setProduct: (product) => set({ product, flowsTab: "product", layers: { ...get().layers, product: true } }),
 }));
 }
 

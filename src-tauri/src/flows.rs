@@ -373,6 +373,10 @@ pub struct ExporterRow {
 /// with their total exports, newest of the last two complete years each.
 #[tauri::command]
 pub async fn commodity_exporters(state: tauri::State<'_, AppState>, hs: String) -> Result<Vec<ExporterRow>, String> {
+    exporters_of(&state, &hs).await
+}
+
+async fn exporters_of(state: &AppState, hs: &str) -> Result<Vec<ExporterRow>, String> {
     let key = format!("exporters-{hs}");
     if let Some(hit) = state.cache.get::<Vec<ExporterRow>>(&key, WEEK, true).await {
         return Ok(hit);
@@ -381,11 +385,11 @@ pub async fn commodity_exporters(state: tauri::State<'_, AppState>, hs: String) 
     let mut by: HashMap<(u32, i32), (f64, Option<f64>)> = HashMap::new();
     let mut first_err: Option<String> = None;
     for year in [this_year - 1, this_year - 2] {
-        for (cmd, is_total) in [(hs.as_str(), false), ("TOTAL", true)] {
+        for (cmd, is_total) in [(hs, false), ("TOTAL", true)] {
             let q = format!(
                 "period={year}&cmdCode={cmd}&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0"
             );
-            match comtrade(&state, &q).await {
+            match comtrade(state, &q).await {
                 Ok(raw) => {
                     for r in parse_rows(&raw) {
                         let e = by.entry((r.reporter, r.year)).or_insert((0.0, None));
@@ -529,4 +533,86 @@ pub async fn route_products(
     .await;
     state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
     r
+}
+
+// ---------- One product, worldwide ----------
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ImporterRow {
+    pub reporter: u32,
+    pub year: i32,
+    pub value: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct RouteRow {
+    pub from: u32,
+    pub to: u32,
+    pub year: i32,
+    pub value: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ProductTrade {
+    pub hs: String,
+    pub exporters: Vec<ExporterRow>,
+    pub importers: Vec<ImporterRow>,
+    /// The largest buyers of the largest exporters.
+    pub routes: Vec<RouteRow>,
+}
+
+/// Who exports and imports one product (an HS code of 2, 4 or 6 digits),
+/// and where the biggest exporters send it.
+#[tauri::command]
+pub async fn product_trade(state: tauri::State<'_, AppState>, hs: String) -> Result<ProductTrade, String> {
+    if !(matches!(hs.len(), 2 | 4 | 6) && hs.chars().all(|c| c.is_ascii_digit())) {
+        return Err("A product code has 2, 4 or 6 digits".into());
+    }
+    let key = format!("product-{hs}");
+    if let Some(hit) = state.cache.get::<ProductTrade>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    state.comtrade_user.fetch_add(1, Ordering::SeqCst);
+    let out = product_trade_in(&state, &hs).await;
+    state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
+    let out = out?;
+    state.cache.put(&key, &out, true).await;
+    Ok(out)
+}
+
+async fn product_trade_in(state: &AppState, hs: &str) -> Result<ProductTrade, String> {
+    let exporters = exporters_of(state, hs).await?;
+
+    let this_year = chrono::Utc::now().year();
+    let mut imp: HashMap<u32, ImporterRow> = HashMap::new();
+    for year in [this_year - 1, this_year - 2] {
+        let q = format!("period={year}&cmdCode={hs}&flowCode=M&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0");
+        for r in parse_rows(&comtrade(state, &q).await?) {
+            if r.value <= 0.0 {
+                continue;
+            }
+            let newer = imp.get(&r.reporter).map_or(true, |b| r.year > b.year);
+            if newer {
+                imp.insert(r.reporter, ImporterRow { reporter: r.reporter, year: r.year, value: r.value });
+            }
+        }
+    }
+    let mut importers: Vec<ImporterRow> = imp.into_values().collect();
+    importers.sort_by(|a, b| b.value.total_cmp(&a.value));
+
+    // Where the six largest exporters sell it: their four largest buyers each.
+    let mut routes = Vec::new();
+    for e in exporters.iter().take(6) {
+        let q = format!(
+            "reporterCode={}&period={}&cmdCode={hs}&flowCode=X&partner2Code=0&customsCode=C00&motCode=0",
+            e.reporter, e.year
+        );
+        let mut rows: Vec<TradeRow> = parse_rows(&comtrade(state, &q).await?)
+            .into_iter()
+            .filter(|r| r.partner != 0 && r.partner != e.reporter && r.value > 0.0)
+            .collect();
+        rows.sort_by(|a, b| b.value.total_cmp(&a.value));
+        routes.extend(rows.into_iter().take(4).map(|r| RouteRow { from: e.reporter, to: r.partner, year: r.year, value: r.value }));
+    }
+    Ok(ProductTrade { hs: hs.to_string(), exporters, importers, routes })
 }

@@ -3,7 +3,8 @@ import { useCsv } from "../lib/csvExport";
 import { useEffect, useState } from "react";
 import { useStore, type FlowsTab, useStoreApi } from "../state/store";
 import { useCommodity, useTrade } from "../lib/flowHooks";
-import { CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, chapterName, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
+import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productLabel, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
+import { useProduct } from "../globe/layers";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -13,6 +14,7 @@ const TABS: { key: FlowsTab; label: string }[] = [
   { key: "lng", label: "LNG" },
   { key: "trade", label: "Trade" },
   { key: "choke", label: "Chokepoints" },
+  { key: "product", label: "Product" },
 ];
 
 export function FlowsPanel() {
@@ -51,6 +53,7 @@ export function FlowsPanel() {
         {tab === "lng" && <CommodityTable kind="lng" />}
         {tab === "trade" && <TradeView />}
         {tab === "choke" && <ChokepointList />}
+        {tab === "product" && <ProductView />}
       </div>
     </div>
   );
@@ -313,6 +316,149 @@ function ChokepointList() {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// ---------- One product, worldwide ----------
+
+/** Finds a product by name, or takes an HS code of 2, 4 or 6 digits. */
+function ProductPicker({ hs, onPick }: { hs: string; onPick: (hs: string) => void }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [i, setI] = useState(0);
+  const t = q.trim().toLowerCase();
+  const chapters = Object.entries(CHAPTER).map(([code, label]) => ({ hs: code, label: `${label} (chapter)` }));
+  const hits = !t
+    ? PRODUCTS.slice(0, 10)
+    : [
+        ...(/^\d{2}(\d{2}){0,2}$/.test(t) ? [{ hs: t, label: `HS code ${t}` }] : []),
+        ...[...PRODUCTS, ...chapters].filter((p) => p.label.toLowerCase().includes(t) || p.hs.startsWith(t)),
+      ].slice(0, 12);
+  const pick = (code: string) => {
+    onPick(code);
+    setQ("");
+    setOpen(false);
+  };
+  return (
+    <div className="product-picker country-search">
+      <input
+        type="search"
+        placeholder={`${productLabel(hs)} · find another product or HS code…`}
+        value={q}
+        spellCheck={false}
+        onChange={(e) => (setQ(e.target.value), setOpen(true), setI(0))}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "ArrowDown") (e.preventDefault(), setI((x) => Math.min(x + 1, hits.length - 1)));
+          else if (e.key === "ArrowUp") (e.preventDefault(), setI((x) => Math.max(x - 1, 0)));
+          else if (e.key === "Enter" && hits[i]) pick(hits[i].hs);
+          else if (e.key === "Escape") (setQ(""), (e.target as HTMLInputElement).blur());
+        }}
+      />
+      {open && hits.length > 0 && (
+        <ul className="country-search-list">
+          {hits.map((p, k) => (
+            <li key={p.hs + p.label} className={k === i ? "on" : ""} onMouseDown={(e) => (e.preventDefault(), pick(p.hs))} onMouseEnter={() => setI(k)}>
+              <span>{p.label}</span>
+              <em>{p.hs}</em>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ProductView() {
+  const store = useStoreApi();
+  const hs = useStore((s) => s.product);
+  const layerOn = useStore((s) => s.layers.product);
+  const { setProduct, setSelection, flyTo, setLayer } = store.getState();
+  const { data, error, loading } = useProduct(hs);
+  const [side, setSide] = useState<"exporters" | "importers" | "routes">("exporters");
+  const name = productLabel(hs);
+  useCsv("flows", () =>
+    data
+      ? side === "routes"
+        ? { name: `${name}-routes`, columns: ["exporter", "exporter_iso3", "buyer", "buyer_iso3", "year", "value_usd"], rows: data.routes.map((r) => [countryName(r.from), r.from, countryName(r.to), r.to, r.year, r.value]) }
+        : side === "exporters"
+          ? { name: `${name}-exporters`, columns: ["country", "iso3", "year", "exports_usd", "share_of_its_exports"], rows: data.exporters.map((e) => [countryName(e.iso3), e.iso3, e.year, e.value, e.share]) }
+          : { name: `${name}-importers`, columns: ["country", "iso3", "year", "imports_usd"], rows: data.importers.map((e) => [countryName(e.iso3), e.iso3, e.year, e.value]) }
+      : null,
+  );
+
+  const rows = side === "exporters" ? data?.exporters ?? [] : side === "importers" ? data?.importers ?? [] : [];
+  const total = rows.reduce((a, r) => a + r.value, 0);
+  const max = rows[0]?.value ?? 1;
+  const color = side === "importers" ? FLOW_COLORS.imports : FLOW_COLORS.product;
+  return (
+    <div className="flows-body">
+      <ProductPicker hs={hs} onPick={setProduct} />
+      <p className="flows-note">
+        <b>{name}</b> (HS {hs}): who sells it and who buys it, worldwide. UN Comtrade, newest of the last two years per country.{" "}
+        {!layerOn && (
+          <button className="link" onClick={() => setLayer("product", true)}>
+            Show on the globe
+          </button>
+        )}
+        {layerOn && <span className="muted">On the globe: where the six largest exporters sell it.</span>}
+      </p>
+      {loading && <Loader label={`Asking UN Comtrade about ${name.toLowerCase()} (about ten requests the first time)…`} />}
+      {error && <p className="err pad">{error}</p>}
+      {data && (
+        <>
+          <div className="seg small">
+            <button className={side === "exporters" ? "on" : ""} onClick={() => setSide("exporters")}>Exporters</button>
+            <button className={side === "importers" ? "on" : ""} onClick={() => setSide("importers")}>Importers</button>
+            <button className={side === "routes" ? "on" : ""} onClick={() => setSide("routes")}>Main routes</button>
+          </div>
+          {side === "routes" ? (
+            <table className="grid-table dense">
+              <thead>
+                <tr><th>Exporter → buyer</th><th className="bar-col" /><th className="num">Value</th><th className="num">Year</th></tr>
+              </thead>
+              <tbody>
+                {data.routes.map((r) => (
+                  <tr key={r.from + r.to} onClick={() => (setSelection([r.from, r.to]), flyTo(r.from))} title="Select both countries">
+                    <td>{countryName(r.from)} <span className="muted">→</span> {countryName(r.to)}</td>
+                    <td className="bar-col"><i style={{ width: `${(r.value / (data.routes[0]?.value || 1)) * 100}%`, background: FLOW_COLORS.product }} /></td>
+                    <td className="num">${fmtBig(r.value)}</td>
+                    <td className="num muted">{r.year}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <table className="grid-table dense">
+              <thead>
+                <tr>
+                  <th className="num">#</th>
+                  <th>{side === "exporters" ? "Exporter" : "Importer"}</th>
+                  <th className="bar-col" />
+                  <th className="num">Value</th>
+                  <th className="num">World</th>
+                  {side === "exporters" && <th className="num" title="Share of the country's own exports">Of its exports</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 60).map((r, i) => (
+                  <tr key={r.iso3} onClick={() => (setSelection([r.iso3]), flyTo(r.iso3))}>
+                    <td className="num muted">{i + 1}</td>
+                    <td>{countryName(r.iso3)}</td>
+                    <td className="bar-col"><i style={{ width: `${(r.value / max) * 100}%`, background: color }} /></td>
+                    <td className="num">${fmtBig(r.value)}</td>
+                    <td className="num">{total ? `${((r.value / total) * 100).toFixed(1)}%` : "–"}</td>
+                    {side === "exporters" && <td className="num muted">{"share" in r && typeof r.share === "number" ? `${(r.share * 100).toFixed(1)}%` : "–"}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      )}
     </div>
   );
 }

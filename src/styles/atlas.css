@@ -955,3 +955,8 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .timeline-list li { display: flex; align-items: baseline; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(var(--ink-rgb), .1); cursor: pointer; font: 13px var(--serif); }
 .timeline-list li:hover .tl-label { text-decoration: underline; text-decoration-color: var(--vermilion); }
 .timeline-list .tl-date { font: 11px var(--mono); color: rgba(var(--ink-rgb), .65); min-width: 92px; }
+
+/* Flows: one product */
+.product-picker { margin: 2px 0 8px; max-width: 460px; }
+.swatch-product { background: #7B3FB8; }
+:root[data-theme="night"] .swatch-product { background: #C08CFF; }

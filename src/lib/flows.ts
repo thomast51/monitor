@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import isoCountries from "i18n-iso-countries";
 import { BY_ISO } from "./countries";
 
-export type LayerKey = "lanes" | "choke" | "cables" | "oil" | "lng" | "trade";
+export type LayerKey = "lanes" | "choke" | "cables" | "oil" | "lng" | "trade" | "product";
 
 export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
   { key: "lanes", label: "Shipping lanes", hint: "Major, middle and minor sea routes" },
@@ -11,6 +11,7 @@ export const LAYERS: { key: LayerKey; label: string; hint: string }[] = [
   { key: "oil", label: "Crude oil", hint: "Crude oil imports of the 16 largest buyers, by supplier" },
   { key: "lng", label: "LNG", hint: "Liquefied natural gas imports of the largest buyers" },
   { key: "trade", label: "Trade", hint: "Top export and import partners of the focused country" },
+  { key: "product", label: "Product", hint: "Where the largest exporters of the chosen product sell it (Flows, Product tab)" },
   { key: "cables", label: "Undersea cables", hint: "Submarine telecom cables" },
 ];
 
@@ -235,4 +236,83 @@ export function routeProducts(r: Route): Promise<Products> {
   const reporter = iso3ToCt(r.reporter), partner = iso3ToCt(r.partner);
   if (reporter == null || partner == null) return Promise.reject(new Error("No trade code for this country"));
   return once(`route:${reporter}:${partner}:${r.flow}`, () => invoke<Products>("route_products", { reporter, partner, flow: r.flow }));
+}
+
+// ---------- One product, worldwide (Flows, Product tab) ----------
+
+/** Products to pick from by name; any HS code of 2, 4 or 6 digits works too. */
+export const PRODUCTS: { hs: string; label: string }[] = [
+  { hs: "8542", label: "Semiconductors (integrated circuits)" },
+  { hs: "851713", label: "Smartphones" },
+  { hs: "8471", label: "Computers" },
+  { hs: "854142", label: "Solar cells and panels" },
+  { hs: "850760", label: "Lithium-ion batteries" },
+  { hs: "8703", label: "Cars" },
+  { hs: "8802", label: "Aircraft" },
+  { hs: "3004", label: "Medicines" },
+  { hs: "2709", label: "Crude oil" },
+  { hs: "271111", label: "Liquefied natural gas (LNG)" },
+  { hs: "2701", label: "Coal" },
+  { hs: "7108", label: "Gold" },
+  { hs: "7102", label: "Diamonds" },
+  { hs: "2603", label: "Copper ores" },
+  { hs: "7403", label: "Refined copper" },
+  { hs: "2601", label: "Iron ore" },
+  { hs: "7601", label: "Aluminium" },
+  { hs: "283691", label: "Lithium carbonate" },
+  { hs: "2846", label: "Rare-earth compounds" },
+  { hs: "1001", label: "Wheat" },
+  { hs: "1005", label: "Maize (corn)" },
+  { hs: "1006", label: "Rice" },
+  { hs: "1201", label: "Soybeans" },
+  { hs: "1511", label: "Palm oil" },
+  { hs: "0901", label: "Coffee" },
+  { hs: "1801", label: "Cocoa beans" },
+  { hs: "1701", label: "Sugar" },
+  { hs: "5201", label: "Cotton" },
+  { hs: "4001", label: "Natural rubber" },
+  { hs: "0201", label: "Beef" },
+  { hs: "2204", label: "Wine" },
+  { hs: "9302", label: "Revolvers and pistols" },
+];
+
+export const productLabel = (hs: string) =>
+  PRODUCTS.find((p) => p.hs === hs)?.label ?? (hs.length === 2 && CHAPTER[hs] ? CHAPTER[hs] : `HS ${hs}`);
+
+export interface ProductTrade {
+  hs: string;
+  exporters: { iso3: string; year: number; value: number; share: number | null }[];
+  importers: { iso3: string; year: number; value: number }[];
+  routes: { from: string; to: string; year: number; value: number }[];
+}
+interface RawProduct {
+  hs: string;
+  exporters: { reporter: number; year: number; value: number; total: number | null }[];
+  importers: { reporter: number; year: number; value: number }[];
+  routes: { from: number; to: number; year: number; value: number }[];
+}
+const productMemo = new Map<string, Promise<ProductTrade>>();
+/** Exporters, importers and main routes of one product (cached per session). */
+export function productTrade(hs: string): Promise<ProductTrade> {
+  let p = productMemo.get(hs);
+  if (!p) {
+    p = invoke<RawProduct>("product_trade", { hs }).then((r) => ({
+      hs: r.hs,
+      exporters: r.exporters.flatMap((e) => {
+        const iso3 = ctToIso3(e.reporter);
+        return iso3 ? [{ iso3, year: e.year, value: e.value, share: e.total ? Math.min(1, e.value / e.total) : null }] : [];
+      }),
+      importers: r.importers.flatMap((e) => {
+        const iso3 = ctToIso3(e.reporter);
+        return iso3 ? [{ iso3, year: e.year, value: e.value }] : [];
+      }),
+      routes: r.routes.flatMap((e) => {
+        const from = ctToIso3(e.from), to = ctToIso3(e.to);
+        return from && to ? [{ from, to, year: e.year, value: e.value }] : [];
+      }),
+    }));
+    productMemo.set(hs, p);
+    p.catch(() => productMemo.delete(hs));
+  }
+  return p;
 }

@@ -1,8 +1,8 @@
 // Keeps the globe's flow layers in step with the layer toggles.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "../state/store";
 import { useCommodity, useGeoLayer, useTrade } from "../lib/flowHooks";
-import { centroid, COMMODITIES, FLOW_COLORS, type Flow } from "../lib/flows";
+import { centroid, COMMODITIES, FLOW_COLORS, productLabel, productTrade, type Flow, type ProductTrade } from "../lib/flows";
 import { countryName } from "../lib/countries";
 import { fmtBig } from "../lib/markets";
 import type { Arc, Engine, FlowRing, PathLine } from "./engine";
@@ -67,6 +67,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   const { setFlows, refreshArcs } = engine;
   const layers = useStore((s) => s.layers);
   const focus = useStore((s) => s.focus);
+  const hs = useStore((s) => s.product);
   const selection = useStore((s) => s.selection);
 
   const lanes = useGeoLayer("lanes", layers.lanes);
@@ -77,6 +78,7 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   // selection removes its flows.
   const tradeIso = layers.trade && focus && selection.includes(focus) ? focus : null;
   const trade = useTrade(tradeIso);
+  const product = useProduct(layers.product ? hs : null);
 
   const paths = useMemo(() => {
     const out: PathLine[] = [];
@@ -110,8 +112,18 @@ export function useFlowLayers(engine: Engine): LayerStatus {
         if (a) out.push(keepRight(a, 0.7));
       }
     }
+    if (layers.product && product.data) {
+      const routes = product.data.routes;
+      const max = Math.max(1, ...routes.map((r) => r.value));
+      const name = productLabel(product.data.hs);
+      for (const r of routes) {
+        const label = `<div class="tip-metric">${name} · ${r.year}</div><div class="tip-name">${countryName(r.from)} → ${countryName(r.to)}</div><div class="tip-value">$${fmtBig(r.value)}</div>`;
+        const a = toArc({ from: r.from, to: r.to, value: r.value, weight: null, year: r.year }, "product", max, label);
+        if (a) out.push(keepRight(a, 0.5));
+      }
+    }
     return out;
-  }, [layers.oil, layers.lng, layers.trade, oil.data, lng.data, trade.data, tradeIso]);
+  }, [layers.oil, layers.lng, layers.trade, layers.product, oil.data, lng.data, trade.data, tradeIso, product.data]);
 
   useEffect(() => setFlows({ paths }), [paths, setFlows]);
   useEffect(() => setFlows({ arcs }), [arcs, setFlows]);
@@ -137,5 +149,26 @@ export function useFlowLayers(engine: Engine): LayerStatus {
   track("crude oil flows", oil);
   track("LNG flows", lng);
   if (tradeIso) track(`${countryName(tradeIso)}'s trade from UN Comtrade`, trade);
+  if (layers.product) track(`${productLabel(hs)} trade from UN Comtrade`, product);
   return { loading, errors };
+}
+
+/** One product's worldwide trade (null: off). */
+export function useProduct(hs: string | null): { data: ProductTrade | null; loading: boolean; error: string | null } {
+  const [st, setSt] = useState<{ hs: string | null; data: ProductTrade | null; error: string | null }>({ hs: null, data: null, error: null });
+  useEffect(() => {
+    if (!hs) return;
+    let alive = true;
+    setSt({ hs, data: null, error: null });
+    productTrade(hs).then(
+      (data) => alive && setSt({ hs, data, error: null }),
+      (e) => alive && setSt({ hs, data: null, error: String(e) }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [hs]);
+  if (!hs) return { data: null, loading: false, error: null };
+  const mine = st.hs === hs;
+  return { data: mine ? st.data : null, loading: !mine || (!st.data && !st.error), error: mine ? st.error : null };
 }
