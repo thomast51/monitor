@@ -20,7 +20,7 @@ import { CHOKEPOINTS, type LayerKey } from "../lib/flows";
 import { PERIODS, type Period } from "../lib/worldMarkets";
 import type { GlobeMode } from "../state/store";
 
-export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS", "HELP", "ABOUT", "SOURCES", "SETTINGS", "VS"] as const;
+export const KEYWORDS = ["MAP", "NEWS", "HIST", "SEL", "CLEAR", "OPEN", "LAYOUT", "POP", "LINE", "BAR", "WORLD", "FINANCE", "ALL", "FAV", "UNFAV", "FLOWS", "TRADE", "CHOKE", "CABLES", "LANES", "NIGHT", "DAY", "REGIONS", "HELP", "ABOUT", "SOURCES", "SETTINGS", "VS", "NEW"] as const;
 export type Keyword = (typeof KEYWORDS)[number];
 
 const PANEL_WORDS: Record<string, PanelKind> = {
@@ -150,6 +150,13 @@ export function parse(input: string): Parsed {
 
 /** Human description of what Enter will do, or null if nothing sensible. */
 export function describe(p: Parsed): string | null {
+  const base = describeBase(p);
+  if (!p.keywords.includes("NEW")) return base;
+  if (!base && !p.keywords.some((k) => k !== "NEW")) return "NEW + a country or command: opens it in a new, unlinked tab";
+  return base ? `${base} · in a new, unlinked tab` : null;
+}
+
+function describeBase(p: Parsed): string | null {
   if (p.unknown.length) return null;
   const k = new Set(p.keywords);
   const who = p.groups.length

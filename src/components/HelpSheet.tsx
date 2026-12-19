@@ -50,6 +50,7 @@ const COMMANDS: [string, string][] = [
   ["LAYOUT FLOWS  ·  LAYOUT <view>", "Switch layout or view"],
   ["REGIONS FRA", "A country by region"],
   ["VS FRA DEU", "Two countries head to head"],
+  ["NEW JPN", "Japan in a new, unlinked Country tab (NEW works with any command: NEW CHART AAPL)"],
   ["NIGHT  ·  DAY", "Theme"],
 ];
 

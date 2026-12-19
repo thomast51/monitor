@@ -1,11 +1,20 @@
 import { useStore } from "../state/store";
-import { applyLayout, openPanel, popOut, popOutActive } from "../workspace/dock";
+import { applyLayout, inNewScope, openPanel, popOut, popOutActive } from "../workspace/dock";
 import { applyView, markCurrent } from "../workspace/views";
 import type { Parsed } from "./parse";
 import { CHOKEPOINTS } from "../lib/flows";
 import { openHelp } from "../components/HelpSheet";
 
 export function run(p: Parsed) {
+  // NEW …: the same command, in new tabs of their own.
+  if (p.keywords.includes("NEW")) {
+    const rest = { ...p, keywords: p.keywords.filter((k) => k !== "NEW") };
+    return inNewScope(() => runIn(rest));
+  }
+  runIn(p);
+}
+
+function runIn(p: Parsed) {
   const s = useStore.getState();
   const k = new Set(p.keywords);
   const cs = p.countries;

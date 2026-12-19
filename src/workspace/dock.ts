@@ -45,8 +45,27 @@ const titleOf = (id: string, kind: PanelKind) => {
   return n ? `${PANELS[kind].title} ${n}` : PANELS[kind].title;
 };
 
+/** Set while a command runs in a new scope (NEW …). */
+let forcedScope: string | null = null;
 /** The group the active panel belongs to (commands act on it). */
-export const activeScope = () => linkOf(dock?.activePanel);
+export const activeScope = () => forcedScope ?? linkOf(dock?.activePanel);
+
+/**
+ * Runs `fn` (a command) in a new, unlinked scope started from the active
+ * panel's: the panels it opens are new tabs that follow that scope.
+ */
+export function inNewScope(fn: () => void) {
+  const from = activeScope();
+  const scope = `p:new-${Date.now().toString(36)}`;
+  scopeStore(scope).setState(pickShared(scopeStore(from).getState()));
+  forcedScope = scope;
+  try {
+    fn();
+  } finally {
+    forcedScope = null;
+  }
+  activeChanged();
+}
 setTargetStore(() => scopeStore(activeScope()));
 
 /** Where each panel last sat, so a closed panel can come back to its spot. */
@@ -188,7 +207,7 @@ export function addInstance(kind: PanelKind, opts: { scope?: string; group?: IDo
   // Open as a tab next to a related panel when one is docked here.
   const ref = opts.group
     ? undefined
-    : (NEIGHBOURS[kind] ?? []).flatMap((k) => dock!.panels.filter((p) => kindOf(p.id) === k)).sort((a, b) => Number(linkOf(b) === scope) - Number(linkOf(a) === scope))[0] ??
+    : [kind, ...(NEIGHBOURS[kind] ?? [])].flatMap((k) => dock!.panels.filter((p) => kindOf(p.id) === k)).sort((a, b) => Number(linkOf(b) === scope) - Number(linkOf(a) === scope))[0] ??
       dock.activePanel;
   return dock.addPanel({
     id,
