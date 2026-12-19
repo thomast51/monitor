@@ -11,7 +11,9 @@ import { GRAPHITE, INK, VERMILION } from "../lib/color";
 import { EChart } from "../charts/EChart";
 import { Loader } from "../components/Loader";
 import { CountryDossier } from "./CountryDossier";
-import { openPanel } from "../workspace/dock";
+import { hasInstance, openPanel } from "../workspace/dock";
+import { CountrySearch } from "../components/CountrySearch";
+import { useScopeId } from "../state/store";
 
 /** Rank of a country among all countries for an indicator's latest values. */
 function rankOf(d: IndicatorData, iso: string): [number, number] | null {
@@ -46,6 +48,7 @@ function medianByYear(d: IndicatorData): Map<number, number> {
 
 export function CountryPanel() {
   const store = useStoreApi();
+  const scope = useScopeId();
   const focus = useStore((s) => s.focus);
   const metricCode = useStore((s) => s.metric);
   const range = useStore((s) => s.range);
@@ -95,9 +98,10 @@ export function CountryPanel() {
 
   if (!focus) {
     return (
-      <div className="panel empty">
+      <div className="panel empty country-empty">
         <p className="empty-title">No country selected</p>
-        <p>Click a country on the globe, or type its name in the command bar (<kbd>Ctrl</kbd>+<kbd>K</kbd>).</p>
+        <CountrySearch autoFocus />
+        <p>Or click a country on a globe of the same colour, or type its name in the command bar (<kbd>Ctrl</kbd>+<kbd>K</kbd>).</p>
       </div>
     );
   }
@@ -109,6 +113,7 @@ export function CountryPanel() {
   return (
     <div className="panel country">
       <header className="country-head">
+        <CountrySearch />
         <div className="kicker">
           {focus}
           {memberOf.length > 0 && <> · {memberOf.join(" · ")}</>}
@@ -117,9 +122,12 @@ export function CountryPanel() {
           <span>{countryName(focus)}</span>
           {notes?.thumbnail && <img className="country-flag" src={notes.thumbnail} alt="" />}
         </h1>
-        <button className="link" onClick={() => store.getState().flyTo(focus)}>
-          Locate on globe
-        </button>
+        {/* Only with a globe in this tab's link group. */}
+        {hasInstance("globe", scope) && (
+          <button className="link" onClick={() => store.getState().flyTo(focus)}>
+            Locate on globe
+          </button>
+        )}
         <button className="link by-region" onClick={() => openPanel("regions")}>
           By region →
         </button>
