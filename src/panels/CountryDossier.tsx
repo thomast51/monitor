@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { useStoreApi } from "../state/store";
 import { api, type NewsItem } from "../lib/api";
 import { countryName } from "../lib/countries";
-import { chapterName, iso3ToCt, type Products } from "../lib/flows";
+import { iso3ToCt, type Products } from "../lib/flows";
 import { useTrade } from "../lib/flowHooks";
 import { fmtBig, fmtPrice } from "../lib/markets";
 import { fmtAgo } from "../lib/format";
@@ -14,6 +14,7 @@ import { COUNTRY_CURRENCY, COUNTRY_ETF, fxSymbol, worldApi, type Perf, type Peri
 import { mentions } from "../globe/modes";
 import { openPanel } from "../workspace/dock";
 import { Loader } from "../components/Loader";
+import { Dependencies, ExportsTreemap } from "./CountryTrade";
 
 const SHOWN: Period[] = ["1D", "1M", "YTD", "1Y"];
 
@@ -41,7 +42,7 @@ export function CountryDossier({ iso3 }: { iso3: string }) {
   const syms = [etf, ccy && fxSymbol(ccy)].filter(Boolean) as string[];
   const perf = usePromise(syms.length ? syms.join(",") : null, () => worldApi.perf(syms));
   const ct = iso3ToCt(iso3);
-  const products = usePromise(ct != null ? `p${ct}` : null, () => invoke<Products>("country_products", { reporter: ct }));
+  const products = usePromise(ct != null ? `p4${ct}` : null, () => invoke<Products>("country_exports4", { reporter: ct }));
   const trade = useTrade(iso3);
   const news = usePromise("wire", () => api.news([], null));
 
@@ -94,28 +95,10 @@ export function CountryDossier({ iso3 }: { iso3: string }) {
       <div className="section-title sub">What it sells</div>
       {products.error && <p className="err">{products.error}</p>}
       {!products.data && !products.error && <Loader compact label="UN Comtrade: exports by product…" />}
-      {products.data && (
-        <>
-          <table className="grid-table dense">
-            <tbody>
-              {products.data.rows.slice(0, 7).map((r) => {
-                const share = r.value / products.data!.total;
-                return (
-                  <tr key={r.code} title={r.desc}>
-                    <td>{chapterName(r.code, r.desc)}</td>
-                    <td className="bar-col"><i style={{ width: `${(share / (products.data!.rows[0].value / products.data!.total)) * 100}%`, background: "var(--vermilion)" }} /></td>
-                    <td className="num">{(share * 100).toFixed(1)}%</td>
-                    <td className="num">${fmtBig(r.value)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="muted small-note">
-            Goods exports ${fmtBig(products.data.total)} in {products.data.year} · UN Comtrade, HS chapters
-          </p>
-        </>
-      )}
+      {products.data && <ExportsTreemap data={products.data} />}
+
+      <div className="section-title sub">Import dependencies</div>
+      {ct != null ? <Dependencies ct={ct} iso3={iso3} /> : <p className="muted">No UN Comtrade code for this country.</p>}
 
       <div className="section-title sub">Who it trades with</div>
       {trade.error && <p className="err">{trade.error}</p>}

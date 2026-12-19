@@ -104,6 +104,8 @@ pub fn run() {
             flows::route_products,
             flows::product_trade,
             flows::product_history,
+            flows::country_exports4,
+            flows::country_dependencies,
             snapshot::snapshot,
             export::save_csv,
             events::country_events,

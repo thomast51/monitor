@@ -1005,3 +1005,12 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .pipe-status { font: 600 10px var(--cond); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .pipe-status.offline { color: var(--vermilion); }
 .pipe-status.building { color: rgba(var(--ink-rgb), .55); }
+
+/* Country: exports treemap, import dependencies */
+.exports-treemap { height: 260px; }
+.dep-controls { display: flex; align-items: center; gap: 4px; margin: 2px 0 6px; font: 12px var(--serif); flex-wrap: wrap; }
+.dep-controls .chip, .dep-summary .chip { font-size: 11px; padding: 2px 7px; }
+.dep-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: 12px var(--serif); margin: 0 0 6px; }
+.dep-summary .chip b { margin-left: 3px; color: var(--vermilion); }
+.dep-table tr { cursor: pointer; }
+.dep-from { font-size: 11px; }

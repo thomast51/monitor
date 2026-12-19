@@ -457,6 +457,11 @@ async fn products_by_year(state: &AppState, query: &str) -> Result<Option<Produc
 
 /// HS-chapter rows of the newest year present in a multi-year answer.
 fn newest_products(raw: &[serde_json::Value]) -> Option<Products> {
+    newest_products_n(raw, 2)
+}
+
+/// Rows of `digits`-digit HS codes of the newest year present.
+fn newest_products_n(raw: &[serde_json::Value], digits: usize) -> Option<Products> {
     let year = raw.iter().filter_map(|r| r["refYear"].as_i64()).max()? as i32;
     let mut rows: Vec<ProductRow> = raw
         .iter()
@@ -468,7 +473,7 @@ fn newest_products(raw: &[serde_json::Value]) -> Option<Products> {
                 value: r["primaryValue"].as_f64()?,
             })
         })
-        .filter(|r| r.code.len() == 2 && r.value > 0.0)
+        .filter(|r| r.code.len() == digits && r.value > 0.0)
         .collect();
     if rows.is_empty() {
         return None;
@@ -710,4 +715,110 @@ async fn product_history_in(state: &AppState, hs: &str) -> Result<ProductHistory
         routes.extend(rows.into_iter().take(4).map(|r| RouteRow { from: reporter, to: r.partner, year, value: r.value }));
     }
     Ok(ProductHistory { hs: hs.to_string(), years, exporters, importers, routes })
+}
+
+// ---------- A country's exports by product, and its import dependencies ----------
+
+async fn products4(state: &AppState, reporter: u32, flow: &str) -> Result<Option<Products>, String> {
+    for year in recent_years() {
+        let q = format!(
+            "reporterCode={reporter}&period={year}&cmdCode=AG4&flowCode={flow}&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true&maxRecords=100000"
+        );
+        if let Some(mut p) = newest_products_n(&comtrade(state, &q).await?, 4) {
+            // 9999: "commodities not specified" (confidential trade).
+            p.rows.retain(|r| r.code != "9999");
+            return Ok(Some(p));
+        }
+    }
+    Ok(None)
+}
+
+/// A country's exports by product (HS 4 digits), newest of the last years.
+#[tauri::command]
+pub async fn country_exports4(state: tauri::State<'_, AppState>, reporter: u32) -> Result<Products, String> {
+    let key = format!("exports4-{reporter}");
+    if let Some(hit) = state.cache.get::<Products>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    state.comtrade_user.fetch_add(1, Ordering::SeqCst);
+    let out = products4(&state, reporter, "X").await;
+    state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
+    let out = out?.ok_or_else(|| "No export data reported for the last three years".to_string())?;
+    state.cache.put(&key, &out, true).await;
+    Ok(out)
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Supplier {
+    pub partner: u32,
+    pub value: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Dependency {
+    pub code: String,
+    pub desc: String,
+    /// Imports of this product from the world.
+    pub value: f64,
+    /// Largest suppliers first (up to three).
+    pub suppliers: Vec<Supplier>,
+    /// Countries it is bought from.
+    pub count: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Dependencies {
+    pub year: i32,
+    /// All goods imports.
+    pub total: f64,
+    /// The country's largest imports, with who supplies them.
+    pub rows: Vec<Dependency>,
+}
+
+/// For a country's 150 largest imports (HS 4 digits): who supplies them,
+/// and how much of each the largest supplier provides.
+#[tauri::command]
+pub async fn country_dependencies(state: tauri::State<'_, AppState>, reporter: u32) -> Result<Dependencies, String> {
+    let key = format!("deps-{reporter}");
+    if let Some(hit) = state.cache.get::<Dependencies>(&key, WEEK, true).await {
+        return Ok(hit);
+    }
+    state.comtrade_user.fetch_add(1, Ordering::SeqCst);
+    let out = dependencies_in(&state, reporter).await;
+    state.comtrade_user.fetch_sub(1, Ordering::SeqCst);
+    let out = out?;
+    state.cache.put(&key, &out, true).await;
+    Ok(out)
+}
+
+async fn dependencies_in(state: &AppState, reporter: u32) -> Result<Dependencies, String> {
+    let imports = products4(state, reporter, "M").await?.ok_or_else(|| "No import data reported for the last three years".to_string())?;
+    let top: Vec<&ProductRow> = imports.rows.iter().take(150).collect();
+    let mut by: HashMap<String, Vec<Supplier>> = HashMap::new();
+    for chunk in top.chunks(50) {
+        let codes = chunk.iter().map(|r| r.code.as_str()).collect::<Vec<_>>().join(",");
+        let q = format!(
+            "reporterCode={reporter}&period={}&cmdCode={codes}&flowCode=M&partner2Code=0&customsCode=C00&motCode=0&maxRecords=100000",
+            imports.year
+        );
+        for r in comtrade(state, &q).await? {
+            let (Some(code), Some(partner), Some(value)) = (r["cmdCode"].as_str(), r["partnerCode"].as_u64(), r["primaryValue"].as_f64()) else { continue };
+            // Partner 0 is the world; 896 and 899 are "areas not elsewhere specified".
+            if partner == 0 || partner == 896 || partner == 899 || value <= 0.0 {
+                continue;
+            }
+            by.entry(code.to_string()).or_default().push(Supplier { partner: partner as u32, value });
+        }
+    }
+    let rows = top
+        .into_iter()
+        .filter_map(|p| {
+            let mut s = by.remove(&p.code)?;
+            s.sort_by(|a, b| b.value.total_cmp(&a.value));
+            let count = s.len();
+            s.truncate(3);
+            Some(Dependency { code: p.code.clone(), desc: p.desc.clone(), value: p.value, suppliers: s, count })
+        })
+        .collect();
+    Ok(Dependencies { year: imports.year, total: imports.total, rows })
 }
