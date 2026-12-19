@@ -420,10 +420,23 @@ pub struct ProductRow {
     pub value: f64,
 }
 
-/// The last three complete years, for one Comtrade call ("2025,2024,2023").
-fn recent_years() -> String {
+/// The last three complete years, newest first. The free API takes one
+/// period per call, so products are asked for year by year.
+fn recent_years() -> [i32; 3] {
     let y = chrono::Utc::now().year();
-    format!("{},{},{}", y - 1, y - 2, y - 3)
+    [y - 1, y - 2, y - 3]
+}
+
+/// Products (HS chapters) for a query with `{year}` in it: the newest of the
+/// last three years that has data. Quota errors end the search at once.
+async fn products_by_year(state: &AppState, query: &str) -> Result<Option<Products>, String> {
+    for year in recent_years() {
+        let raw = comtrade(state, &query.replace("{year}", &year.to_string())).await?;
+        if let Some(p) = newest_products(&raw) {
+            return Ok(Some(p));
+        }
+    }
+    Ok(None)
 }
 
 /// HS-chapter rows of the newest year present in a multi-year answer.
@@ -466,11 +479,9 @@ pub async fn country_products(state: tauri::State<'_, AppState>, reporter: u32) 
         return Ok(hit);
     }
     let q = format!(
-        "reporterCode={reporter}&period={}&cmdCode=AG2&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true",
-        recent_years()
+        "reporterCode={reporter}&period={{year}}&cmdCode=AG2&flowCode=X&partnerCode=0&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true"
     );
-    let raw = comtrade(&state, &q).await?;
-    let out = newest_products(&raw).ok_or_else(|| "No export data reported for the last three years".to_string())?;
+    let out = products_by_year(&state, &q).await?.ok_or_else(|| "No export data reported for the last three years".to_string())?;
     state.cache.put(&key, &out, true).await;
     Ok(out)
 }
@@ -495,11 +506,10 @@ pub async fn route_products(
     state.comtrade_user.fetch_add(1, Ordering::SeqCst);
     let r = async {
         let q = format!(
-            "reporterCode={reporter}&partnerCode={partner}&period={}&cmdCode=AG2&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true",
-            recent_years()
+            "reporterCode={reporter}&partnerCode={partner}&period={{year}}&cmdCode=AG2&flowCode={flow}&partner2Code=0&customsCode=C00&motCode=0&includeDesc=true"
         );
-        let raw = comtrade(&state, &q).await?;
-        let out = newest_products(&raw)
+        let out = products_by_year(&state, &q)
+            .await?
             .ok_or_else(|| "No product detail reported for this route in the last three years (some countries publish late, or not at all).".to_string())?;
         state.cache.put(&key, &out, true).await;
         Ok(out)
