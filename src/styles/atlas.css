@@ -521,8 +521,10 @@ label.check input { accent-color: var(--ink); margin: 0; }
 .layer-menu label em { font: italic 12px var(--serif); color: var(--graphite); margin-left: 6px; }
 .layer-menu .err { font-size: 11px; max-width: 260px; white-space: normal; }
 
+.label-anchor { width: 0; height: 0; position: relative; }
+.label-anchor > .choke-label, .label-anchor > .port-label { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .choke-label {
-  display: flex; align-items: center; gap: 5px; transform: translate(-4px, -50%);
+  display: flex; align-items: center; gap: 5px; transform: translate(-5px, -50%);
   font: 600 10px var(--cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink);
   cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
 }
@@ -962,7 +964,7 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 :root[data-theme="night"] .swatch-product { background: #C08CFF; }
 .choke-label b { font-weight: 700; margin-left: 5px; }
 .choke-label b:empty { display: none; }
-.choke-label.hot i { background: #7B3FB8; width: 9px; height: 9px; }
+.choke-label.hot i { background: #7B3FB8; width: 9px; height: 9px; margin-left: -1px; }
 .choke-label.hot span { background: #7B3FB8; color: #fff; }
 :root[data-theme="night"] .choke-label.hot i,
 :root[data-theme="night"] .choke-label.hot span { background: #C08CFF; color: #141311; }

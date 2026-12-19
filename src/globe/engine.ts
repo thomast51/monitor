@@ -359,6 +359,16 @@ function createEngine(): Engine {
     }
   }
 
+  /** The globe centres each label element on its point (overriding any
+   *  transform it has): a zero-size anchor keeps the point exact, and the
+   *  label inside it places its dot there. */
+  function anchored(lab: HTMLElement) {
+    const anchor = document.createElement("div");
+    anchor.className = "label-anchor";
+    anchor.appendChild(lab);
+    return anchor;
+  }
+
   function portLabel(p: Port) {
     const lab = document.createElement("div");
     labelEls.set(`port:${p.id}`, lab);
@@ -375,7 +385,7 @@ function createEngine(): Engine {
       s?.flyToPoint(p.lat, p.lng, 0.9);
       requestAnimationFrame(updateLabelVisibility);
     };
-    return lab;
+    return anchored(lab);
   }
 
   /** Chokepoints the shown product's sea trade crosses: coloured, with their share. */
@@ -405,7 +415,7 @@ function createEngine(): Engine {
       s?.setChokepoint(c.id);
       s?.flyToPoint(c.lat, c.lng);
     };
-    return lab;
+    return anchored(lab);
   }
 
   // ---------- Camera guard ----------
