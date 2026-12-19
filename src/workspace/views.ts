@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import type { SerializedDockview } from "dockview-react";
 import { applyLayout, applySaved, onDockLayout, snapshotLayout, LAYOUTS, type LayoutName } from "./dock";
+import { defaultDisplay, mainStore } from "../state/store";
 
 export interface View {
   name: string;
@@ -62,6 +63,7 @@ export function importView(name: string, layout: SerializedDockview): string {
 export function applyView(name: string): boolean {
   const v = findView(name);
   if (!v) return false;
+  leaveCurrent();
   // Set first: layout events fired while applying belong to this view.
   const prev = current;
   current = v.name;
@@ -159,3 +161,62 @@ const subscribe = (f: () => void) => {
 let snap: { views: View[]; current: string | null } = { views, current };
 const getSnap = () => (snap.views === views && snap.current === current ? snap : (snap = { views, current }));
 export const useViews = () => useSyncExternalStore(subscribe, getSnap);
+
+// ---------- Preset layouts remember their own state ----------
+// Desk, Markets, Flows… each keep the arrangement and the group settings they
+// were left with (what the globe shows, unlinked tabs…), so a change in one
+// does not show up in another. Right-click a layout button to reset it.
+
+const PRESET_KEY = "monitor.presetLayouts.v1";
+const isPreset = (n: string | null): n is LayoutName => !!n && (LAYOUTS as readonly string[]).includes(n);
+let presets: Record<string, SerializedDockview> = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(PRESET_KEY) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+})();
+function savePresets() {
+  try {
+    localStorage.setItem(PRESET_KEY, JSON.stringify(presets));
+  } catch {
+    /* storage blocked */
+  }
+}
+
+/** Saves the layout being left (preset or view) with its settings. */
+function leaveCurrent() {
+  const layout = snapshotLayout();
+  if (!layout || !current) return;
+  window.clearTimeout(saveTimer);
+  if (isPreset(current)) {
+    presets[current] = layout;
+    savePresets();
+  } else if (findView(current)) {
+    const name = current;
+    views = views.map((v) => (same(v.name, name) ? { name: v.name, layout } : v));
+    changed();
+  }
+}
+
+/** Switches to a preset layout as it was left, or fresh the first time. */
+export function switchLayout(name: LayoutName) {
+  if (current === name) return;
+  leaveCurrent();
+  markCurrent(name);
+  const saved = presets[name];
+  if (saved && applySaved(saved)) return;
+  applyLayout(name);
+  mainStore.setState(defaultDisplay());
+}
+
+/** Puts a preset layout back to how it comes. */
+export function resetLayout(name: LayoutName) {
+  delete presets[name];
+  savePresets();
+  if (current !== name) return;
+  markCurrent(name);
+  applyLayout(name);
+  mainStore.setState(defaultDisplay());
+}

@@ -3,7 +3,7 @@
 // Panels are instances: the first of a kind has the kind as its id ("globe"),
 // more get "globe~2", "globe~3"… Each carries its link group in its params
 // ({ link: "a" | "b" | "c" | "d" | "p:<id>" }), saved with the layout.
-import { hasScope, isLink, onScopeCreated, pickShared, scopeStore, setTargetStore, type SharedState } from "../state/store";
+import { hasScope, isLink, mainStore, onScopeCreated, pickShared, scopeStore, setTargetStore, type SharedState } from "../state/store";
 import type { DockviewApi, IDockviewPanel, SerializedDockview } from "dockview-react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { emit, listen } from "@tauri-apps/api/event";
@@ -438,8 +438,8 @@ export function snapshotLayout(): SerializedDockview | null {
   if (!dock) return null;
   const out: Scoped = dock.toJSON();
   const scopes: Record<string, Partial<SharedState>> = {};
+  // Every group, Red included: each layout keeps its own settings.
   for (const id of usedScopes()) {
-    if (id === "a") continue;
     const st = pickShared(scopeStore(id).getState()) as Partial<SharedState>;
     for (const k of TRANSIENT) delete st[k];
     scopes[id] = st;
@@ -451,13 +451,14 @@ export function snapshotLayout(): SerializedDockview | null {
 // A group's settings changing counts as a layout change: views and the last
 // layout save them.
 let scopeTimer: number | undefined;
+const scopeChanged = () => {
+  window.clearTimeout(scopeTimer);
+  scopeTimer = window.setTimeout(changed, 400);
+};
 onScopeCreated((id, st) => {
-  if (id === "a") return;
-  st.subscribe(() => {
-    window.clearTimeout(scopeTimer);
-    scopeTimer = window.setTimeout(changed, 400);
-  });
+  if (id !== "a") st.subscribe(scopeChanged);
 });
+mainStore.subscribe(scopeChanged);
 
 /** Restores a saved arrangement. Panels living in their own window stay
  *  there. Returns false (layout untouched) if it cannot be read. */
@@ -465,7 +466,12 @@ export function applySaved(saved: SerializedDockview): boolean {
   if (!dock) return false;
   const before = dock.toJSON();
   const { scopes, ...layout } = saved as Scoped;
-  for (const [id, st] of Object.entries(scopes ?? {})) if (id !== "a" && st && typeof st === "object") scopeStore(id).setState(st);
+  for (const [id, st] of Object.entries(scopes ?? {})) {
+    if (!st || typeof st !== "object") continue;
+    const clean = { ...(st as Partial<SharedState>) };
+    for (const k of TRANSIENT) delete clean[k];
+    scopeStore(id).setState(clean);
+  }
   try {
     dock.fromJSON(layout as SerializedDockview);
   } catch (e) {

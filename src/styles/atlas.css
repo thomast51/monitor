@@ -973,3 +973,11 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 :root[data-theme="night"] .sea-passages .chip b { color: #C08CFF; }
 .tip-routes { margin-top: 4px; font-size: 11px; line-height: 1.45; }
 .tip-routes span { opacity: 0.7; margin-left: 4px; }
+
+/* Flow layers on a globe, removable */
+.globe-flow-chips { position: absolute; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 55%; z-index: 2; }
+.globe-flow-chips .chip { display: inline-flex; align-items: center; gap: 5px; background: var(--paper); font-size: 11px; padding: 2px 7px; cursor: pointer; }
+.globe-flow-chips .chip em { font-style: normal; color: var(--muted); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.globe-flow-chips .chip b { font-weight: 600; margin-left: 2px; }
+.globe-flow-chips .chip:hover { background: var(--ink); color: var(--paper); }
+.globe-flow-chips .swatch { width: 12px; height: 3px; display: inline-block; }

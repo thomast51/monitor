@@ -7,8 +7,8 @@ import { SNAP } from "./Snapshot";
 import { openHelp } from "./HelpSheet";
 import { countryName } from "../lib/countries";
 import { metricByCode } from "../lib/metrics";
-import { applyLayout, LAYOUTS } from "../workspace/dock";
-import { applyView, deleteView, findView, markCurrent, saveView, useViews } from "../workspace/views";
+import { LAYOUTS, type LayoutName } from "../workspace/dock";
+import { applyView, deleteView, findView, resetLayout, saveView, switchLayout, useViews } from "../workspace/views";
 
 /** Preset layouts, the user's saved views, and + to save the current one. */
 function Layouts() {
@@ -16,6 +16,7 @@ function Layouts() {
   const [naming, setNaming] = useState(false);
   const addRef = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
+  const [resetFor, setResetFor] = useState<{ name: LayoutName; x: number; y: number } | null>(null);
   const close = () => {
     setNaming(false);
     setName("");
@@ -32,14 +33,33 @@ function Layouts() {
         <button
           key={l}
           className={current === l ? "on" : ""}
-          onClick={() => {
-            markCurrent(l);
-            applyLayout(l);
+          onClick={() => switchLayout(l)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setResetFor({ name: l, x: e.clientX, y: e.clientY });
           }}
+          title={`${l[0].toUpperCase()}${l.slice(1)} layout: kept as you leave it. Right-click to reset.`}
         >
           {l}
         </button>
       ))}
+      {resetFor &&
+        createPortal(
+          <>
+            <div className="link-menu-scrim" onPointerDown={() => setResetFor(null)} onContextMenu={(e) => (e.preventDefault(), setResetFor(null))} />
+            <div className="link-menu tab-menu" style={{ left: resetFor.x, top: resetFor.y + 6 }}>
+              <button
+                onClick={() => {
+                  resetLayout(resetFor.name);
+                  setResetFor(null);
+                }}
+              >
+                Reset {resetFor.name[0].toUpperCase() + resetFor.name.slice(1)} to its default layout
+              </button>
+            </div>
+          </>,
+          document.body,
+        )}
       {views.map((v) => (
         <span key={v.name} className={`dl-view${current === v.name ? " on" : ""}`}>
           <button onClick={() => applyView(v.name)} title={`Switch to your "${v.name}" view`}>

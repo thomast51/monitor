@@ -17,7 +17,7 @@ import { useFlowLayers } from "../globe/layers";
 import { onDetailStatus } from "../globe/detail";
 import { RegionOverlay } from "../globe/RegionOverlay";
 import { useCountryDragOut } from "../globe/DragOut";
-import { FLOW_COLORS, LAYERS } from "../lib/flows";
+import { FLOW_COLORS, LAYERS, productLabel, type LayerKey } from "../lib/flows";
 
 function pointInPolygon(x: number, y: number, pts: [number, number][]) {
   let inside = false;
@@ -73,6 +73,7 @@ export function GlobePanel() {
   const lassoActive = lasso || altHeld;
   const [layersOpen, setLayersOpen] = useState(false);
   const layers = useStore((s) => s.layers);
+  const product = useStore((s) => s.product);
   const focus = useStore((s) => s.focus);
   const flowStatus = useFlowLayers(engine);
 
@@ -336,6 +337,8 @@ export function GlobePanel() {
         </div>
       )}
 
+      <FlowChips layers={layers} product={product} onOff={(k) => store.getState().setLayer(k, false)} />
+
       {selection.length > 0 && (
         <div className="globe-selection">
           {selection.slice(0, 12).map((iso) => (
@@ -363,6 +366,25 @@ export function GlobePanel() {
         </div>
         <div className="legend-note">{metric?.worse === "high" ? "Seven quantile classes · deeper red is worse" : metric?.diverging ? "Classes centred on zero" : "Seven quantile classes"}</div>
       </div>
+    </div>
+  );
+}
+
+/** Flow layers drawn on top of the map, each with a × to take it off. */
+const REMOVABLE: LayerKey[] = ["product", "trade", "oil", "lng", "cables"];
+function FlowChips({ layers, product, onOff }: { layers: Record<LayerKey, boolean>; product: string; onOff: (k: LayerKey) => void }) {
+  const on = REMOVABLE.filter((k) => layers[k]);
+  if (!on.length) return null;
+  return (
+    <div className="globe-flow-chips">
+      {on.map((k) => (
+        <button key={k} className="chip" onClick={() => onOff(k)} title="Remove from this globe">
+          <span className={`swatch swatch-${k}`} />
+          {LAYERS.find((l) => l.key === k)?.label}
+          {k === "product" && <em>{productLabel(product)}</em>}
+          <b>×</b>
+        </button>
+      ))}
     </div>
   );
 }

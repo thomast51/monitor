@@ -1,6 +1,6 @@
 import { useStore } from "../state/store";
-import { activeScope, applyLayout, hasInstance, inNewScope, openPanel, popOut, popOutActive } from "../workspace/dock";
-import { applyView, markCurrent } from "../workspace/views";
+import { activeScope, hasInstance, inNewScope, openPanel, popOut, popOutActive } from "../workspace/dock";
+import { applyView, switchLayout } from "../workspace/views";
 import type { Parsed } from "./parse";
 import { CHOKEPOINTS } from "../lib/flows";
 import { openHelp } from "../components/HelpSheet";
@@ -71,10 +71,7 @@ function runIn(p: Parsed) {
   if (k.has("CLEAR")) return s.clearSelection();
   if (k.has("LAYOUT")) {
     if (p.view) return void applyView(p.view);
-    if (p.layout) {
-      markCurrent(p.layout);
-      applyLayout(p.layout);
-    }
+    if (p.layout) switchLayout(p.layout);
     return;
   }
   if (k.has("OPEN")) {

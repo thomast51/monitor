@@ -204,6 +204,12 @@ export const APP_KEYS = ["theme", "watchlist"] as const;
 
 /** Group A: the default group, and the store of code outside panels. */
 export const mainStore = createScopeStore();
+
+/** What a globe and the Flows tab show (layers, product…), as a fresh group has it. */
+export function defaultDisplay(): Partial<SharedState> {
+  const s = createScopeStore().getState();
+  return { layers: { ...s.layers }, flowsTab: s.flowsTab, product: s.product, route: s.route, chokepoint: s.chokepoint };
+}
 const stores = new Map<string, AppStore>([["a", mainStore]]);
 const createdListeners = new Set<(id: string, store: AppStore) => void>();
 export function onScopeCreated(f: (id: string, store: AppStore) => void) {
