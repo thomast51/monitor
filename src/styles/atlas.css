@@ -1074,3 +1074,13 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 }
 .layer-toggle:not(.on) .swatch { opacity: 0.45; }
 .bundle-tip { position: absolute; z-index: 2147483001; pointer-events: none; }
+.chart-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.chart-metric-select {
+  font: inherit; letter-spacing: inherit; text-transform: inherit; color: var(--ink); background: transparent;
+  border: 0; border-bottom: 1px dashed var(--graphite); padding: 0 16px 1px 0; cursor: pointer; max-width: 100%; field-sizing: content; width: auto;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-position: right 5px center, right 1px center; background-size: 4px 4px; background-repeat: no-repeat;
+}
+.chart-metric-select:hover, .chart-metric-select:focus { border-bottom-color: var(--ink); outline: none; }
+.chart-metric-select option, .chart-metric-select optgroup { font: 13px var(--sans); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--paper); }
