@@ -544,11 +544,13 @@ function YearSlider({ hs, year, onYear }: { hs: string; year: number | null; onY
 
   if (!hist)
     return (
-      <div className="year-slider">
-        <button className="chip" disabled={busy} onClick={load} title="Loads ten years from UN Comtrade (three requests)">
-          {busy ? "Loading ten years…" : "Look back ten years"}
-        </button>
-        {err && <span className="err">{err}</span>}
+      <div className="year-slider-wrap">
+        <div className="year-slider">
+          <button className="chip" disabled={busy} onClick={load} title="Loads ten years from UN Comtrade (three requests)">
+            {busy ? "Loading ten years…" : "Look back ten years"}
+          </button>
+          {err && <span className="err">{err}</span>}
+        </div>
       </div>
     );
   const most = Math.max(...Object.values(hist.reporting));
