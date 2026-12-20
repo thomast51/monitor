@@ -353,6 +353,9 @@ function build(p: BuildArgs): Built | null {
   };
   const unitA = kind === "indexed" ? "index" : A.unit;
   const twoAxes = kind === "line" && !!B && !!b;
+  // Each line formats its values in its own statistic's unit (with two
+  // statistics, B's values must not be shown in A's unit).
+  const fmtIn = (unit: Metric["unit"] | "index") => (v: unknown) => (v == null ? "–" : fmtValue(v as number, unit as Metric["unit"]));
   const series: EChartsOption["series"] = [];
   const csvCols: string[] = [];
   const csvData: (number | null)[][] = [];
@@ -363,6 +366,7 @@ function build(p: BuildArgs): Built | null {
       type: "line",
       connectNulls: true,
       data: vals,
+      tooltip: { valueFormatter: fmtIn(unitA) },
       lineStyle: { color: color(i), width: kind === "stacked" ? 1 : 1.75 },
       itemStyle: { color: color(i) },
       ...(kind === "stacked" ? { stack: "total", areaStyle: { color: C.alpha(color(i).startsWith("#") ? color(i) : "#888888", 0.55) } } : {}),
@@ -377,6 +381,7 @@ function build(p: BuildArgs): Built | null {
         yAxisIndex: 1,
         connectNulls: true,
         data: vb,
+        tooltip: { valueFormatter: fmtIn(B!.unit) },
         lineStyle: { color: color(i), type: "dashed", width: 1.25 },
         itemStyle: { color: color(i) },
       });
@@ -404,7 +409,7 @@ function build(p: BuildArgs): Built | null {
       legend: { top: 0, left: 0, itemWidth: 14, itemHeight: 2, type: "scroll" },
       tooltip: {
         trigger: "axis",
-        valueFormatter: (v) => (v == null ? "–" : fmtValue(v as number, unitA as Metric["unit"])),
+        valueFormatter: fmtIn(unitA),
       },
       xAxis: { type: "category", data: years, boundaryGap: false },
       yAxis: twoAxes ? [yAxis(A, A.unit, 0), yAxis(B, B!.unit, 1)] : [yAxis(A, unitA, 0)],
