@@ -1038,3 +1038,32 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .port-table tr.on td { background: rgba(var(--ink-rgb), .08); }
 .swatch-conflict { background: linear-gradient(90deg, #C8361E 33%, #D98A1E 33% 66%, #8A63C9 66%); height: 7px !important; border-radius: 4px; }
 .conflict-headline { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 2px; }
+
+/* Flows: the view tabs and the globe layers look like two kinds of control. */
+.flows-tabs { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 6px 10px 0; border-bottom: 1px solid var(--rule); flex: none; }
+.flows-tabs button {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 5px 0 6px;
+  font: 600 11.5px var(--cond); letter-spacing: 0.07em; text-transform: uppercase; color: var(--graphite); cursor: pointer;
+}
+.flows-tabs button:hover { background: none; color: var(--ink); }
+.flows-tabs button.on { background: none; color: var(--ink); border-bottom-color: var(--vermilion); }
+.globe-layers {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; padding: 6px 10px 7px; flex: none;
+  background: rgba(var(--ink-rgb, 20, 19, 17), 0.035); border-bottom: 1px solid var(--rule);
+}
+:root[data-theme="night"] .globe-layers { background: rgba(255, 255, 255, 0.035); }
+.globe-layers-title { display: inline-flex; align-items: baseline; gap: 6px; font: italic 12px var(--serif); color: var(--graphite); margin-right: 2px; }
+.globe-layers-title .link-button { font: 500 10px var(--cond); text-transform: uppercase; letter-spacing: 0.06em; color: var(--vermilion); background: none; border: 0; padding: 0; cursor: pointer; }
+.layer-toggle {
+  display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 0; cursor: pointer;
+  font: 500 10.5px var(--cond); letter-spacing: 0.04em; color: var(--graphite);
+}
+.layer-toggle .swatch { margin-right: 0; }
+.globe-layers .layer-toggle:hover, .globe-layers .layer-toggle.on { background: none; color: var(--ink); border: 0; }
+.layer-box { width: 11px; height: 11px; border: 1.25px solid var(--graphite); flex: none; position: relative; }
+.layer-toggle.on .layer-box { background: var(--ink); border-color: var(--ink); }
+.layer-toggle.on .layer-box::after {
+  content: ""; position: absolute; left: 3px; top: 0.5px; width: 3px; height: 6px;
+  border: solid var(--paper); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.layer-toggle:not(.on) .swatch { opacity: 0.45; }

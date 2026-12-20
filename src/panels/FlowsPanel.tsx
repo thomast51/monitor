@@ -33,27 +33,42 @@ export function FlowsPanel() {
 
   return (
     <div className="panel flows">
-      <div className="toolbar">
-        <div className="seg">
-          {TABS.map((t) => (
-            <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => open(t.key)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="layer-chips">
-          {LAYERS.map((l) => (
+      {/* What this panel shows: one view at a time. */}
+      <nav className="flows-tabs" aria-label="Flows views">
+        {TABS.map((t) => (
+          <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => open(t.key)} aria-current={tab === t.key ? "page" : undefined}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {/* What the linked globes draw: any number, independent of the view. */}
+      <div className="globe-layers" role="group" aria-label="Layers on the globe">
+        <span className="globe-layers-title">
+          On the globe
+          {LAYERS.some((l) => layers[l.key]) && (
             <button
-              key={l.key}
-              className={"chip" + (layers[l.key] ? " on" : "")}
-              title={`${layers[l.key] ? "Hide" : "Show"} on the globe: ${l.hint}`}
-              onClick={() => setLayer(l.key)}
+              className="link-button"
+              title="Hide every flow layer on the linked globes"
+              onClick={() => LAYERS.forEach((l) => layers[l.key] && setLayer(l.key))}
             >
-              <span className={`swatch swatch-${l.key}`} />
-              {l.label}
+              hide all
             </button>
-          ))}
-        </div>
+          )}
+        </span>
+        {LAYERS.map((l) => (
+          <button
+            key={l.key}
+            role="switch"
+            aria-checked={!!layers[l.key]}
+            className={"layer-toggle" + (layers[l.key] ? " on" : "")}
+            title={`${layers[l.key] ? "Hide" : "Show"} on the globe: ${l.hint}`}
+            onClick={() => setLayer(l.key)}
+          >
+            <span className="layer-box" aria-hidden />
+            <span className={`swatch swatch-${l.key}`} />
+            {l.label}
+          </button>
+        ))}
       </div>
       <div className="scroll">
         {tab === "oil" && <CommodityTable kind="oil" />}
