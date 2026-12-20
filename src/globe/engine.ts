@@ -264,7 +264,9 @@ function createEngine(): Engine {
   function freezeStatic() {
     const walk = (o: Object3D) => {
       const t = (o as { __globeObjType?: string }).__globeObjType;
-      if (t === "ring" || t === "html" || o.userData.live || (o as { isCSS2DObject?: boolean }).isCSS2DObject) return;
+      // Rings animate, labels move, and polygons rise by scale (hover,
+      // selection): those layers keep updating.
+      if (t === "ring" || t === "html" || t === "polygon" || o.userData.live || (o as { isCSS2DObject?: boolean }).isCSS2DObject) return;
       // Only drawable leaves: their local transform never changes once made.
       // Containers keep updating, so a transform applied to a whole layer
       // (or to the globe) still reaches everything inside it.
