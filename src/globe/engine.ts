@@ -9,7 +9,7 @@
 import { kindColor, type ConflictCell } from "../lib/conflict";
 import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
-import { DoubleSide, MeshBasicMaterial, Color } from "three";
+import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, Color, type Object3D } from "three";
 import type { AppStore } from "../state/store";
 import { BY_ISO, FEATURES, type CountryFeature } from "../lib/countries";
 import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, THEME, VERMILION, type Scale } from "../lib/color";
@@ -47,6 +47,17 @@ export interface RegionFeature {
   geometry: { type: "MultiPolygon"; coordinates: [number, number][][][] };
   properties: { region: true; iso3: string; idx: number; name: string; code: string | null };
 }
+/** Conflict discs: one flat circle geometry, scaled per cell. */
+const DISC = new CircleGeometry(1, 24);
+const discMats = new Map<number, MeshBasicMaterial>();
+const discMat = (kind: number) => {
+  let m = discMats.get(kind);
+  if (!m) discMats.set(kind, (m = new MeshBasicMaterial({ color: kindColor(kind), transparent: true, opacity: 0.78, side: DoubleSide, depthWrite: false })));
+  return m;
+};
+/** Disc radius in degrees of arc. */
+const discDeg = (c: ConflictCell) => Math.min(2.2, 0.12 + 0.07 * Math.sqrt(c.deaths + c.events));
+
 const isRegion = (d: object): d is RegionFeature => !!(d as RegionFeature).properties?.region;
 
 /** A selected country's drop shadow (zoomed in): it seems to float above the map. */
@@ -281,7 +292,7 @@ function createEngine(): Engine {
     globe.arcsData(flowState.arcs);
     applyArrows();
     globe.pathsData([...flowState.paths, ...selOutline]);
-    globe.pointsData(flowState.points);
+    globe.customLayerData(flowState.points);
     const chokes = flowState.choke ? CHOKEPOINTS : [];
     const hotRings: FlowRing[] = flowState.hot.flatMap((h) => {
       const c = CHOKEPOINTS.find((x) => x.id === h.id);
@@ -309,6 +320,7 @@ function createEngine(): Engine {
       if (close !== closeView) {
         closeView = close;
         refresh();
+        applyOverlayAlt();
       }
       updateShadows();
       const next = detail3d.labels(globe.width(), globe.height());
@@ -540,7 +552,7 @@ function createEngine(): Engine {
       .pathPoints("points")
       .pathPointLat((p: unknown) => (p as [number, number])[1])
       .pathPointLng((p: unknown) => (p as [number, number])[0])
-      .pathPointAlt((p: unknown) => (p as number[])[2] ?? BASE_ALT + 0.001)
+      .pathPointAlt((p: unknown) => (p as number[])[2] ?? overlayAlt())
       // Pixels. Product lanes are fat lines; feeders thin dashed ones.
       .pathStroke((d: object) => {
         const p = d as PathLine;
@@ -566,15 +578,14 @@ function createEngine(): Engine {
       .pathTransitionDuration(0)
       .pathLabel((d: object) => `<div class="globe-tip">${(d as PathLine).tip ?? `<div class="tip-name">${(d as PathLine).name}</div>`}</div>`)
       // Conflict events: flat discs, area by deaths, coloured by kind.
-      .pointLat("lat")
-      .pointLng("lng")
-      .pointAltitude(BASE_ALT + 0.0015)
-      .pointRadius((d: object) => Math.min(2.2, 0.12 + 0.07 * Math.sqrt((d as ConflictCell).deaths + (d as ConflictCell).events)))
-      .pointColor((d: object) => hexToRgba(kindColor((d as ConflictCell).kind), 0.78))
-      .pointResolution(10)
-      .pointsMerge(false)
-      .pointsTransitionDuration(0)
-      .pointLabel((d: object) => `<div class="globe-tip">${(d as ConflictCell).tip}</div>`)
+      // (flat discs floating at the overlay height, above lifted countries)
+      .customThreeObject((d: object) => {
+        const m = new Mesh(DISC, discMat((d as ConflictCell).kind));
+        m.renderOrder = 2;
+        return m;
+      })
+      .customThreeObjectUpdate((obj: Object3D, d: object) => placeDisc(obj, d as ConflictCell))
+      .customLayerLabel((d: object) => `<div class="globe-tip">${(d as ConflictCell).tip}</div>`)
       .ringLat("lat")
       .ringLng("lng")
       .ringColor((d: object) => {
@@ -584,7 +595,7 @@ function createEngine(): Engine {
       .ringMaxRadius((d: object) => (d as FlowRing).size ?? 2.6)
       .ringPropagationSpeed(1.6)
       .ringRepeatPeriod(1700)
-      .ringAltitude(BASE_ALT + 0.002)
+      .ringAltitude(() => overlayAlt() + 0.001)
       .htmlLat("lat")
       .htmlLng("lng")
       .htmlAltitude((d: object) => ((d as DetailLabel).detail ? 0.0105 : BASE_ALT + 0.004))
@@ -619,6 +630,23 @@ function createEngine(): Engine {
   /** Height of a selected country: zoomed in, raised countries would bury
    *  the region borders and labels, so the lift shrinks. */
   const selLift = () => (closeView ? 0.0095 : 0.028);
+  /** Height of the layers drawn on the map (lanes, pipelines, conflict
+   *  discs, rings): above a hovered or selected country, which would
+   *  otherwise bury them. Zoomed in the lifts are small, so they stay low. */
+  function overlayAlt() {
+    return closeView ? BASE_ALT + 0.003 : 0.0295;
+  }
+  /** Re-reads the overlay heights (after zooming across the close-view line). */
+  function placeDisc(obj: Object3D, c: ConflictCell) {
+    const p = globe.getCoords(c.lat, c.lng, overlayAlt() + 0.0005);
+    obj.position.set(p.x, p.y, p.z);
+    obj.lookAt(0, 0, 0);
+    obj.scale.setScalar(((discDeg(c) * Math.PI) / 180) * globe.getGlobeRadius());
+  }
+  function applyOverlayAlt() {
+    globe.customThreeObjectUpdate((obj: Object3D, d: object) => placeDisc(obj, d as ConflictCell)).ringAltitude(() => overlayAlt() + 0.001);
+    globe.pathsData([...flowState.paths, ...selOutline]);
+  }
 
   /** A thick outline around selected countries, on top of their lifted
    *  shape: the selection stays visible on any map and at any zoom. */
