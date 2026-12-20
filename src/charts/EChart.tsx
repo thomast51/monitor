@@ -114,9 +114,18 @@ export function EChart({ option, className, onEvents }: { option: echarts.EChart
     if (!el.current) return;
     const c = echarts.init(el.current, themeName(), { renderer: "canvas" });
     setChart(c);
-    const ro = new ResizeObserver(() => c.resize());
-    ro.observe(el.current);
+    const node = el.current;
+    // The tooltip lives on the page (not in the chart): hide it when the
+    // chart is hidden (its tab switched away) or the pointer leaves it.
+    const hideTip = () => c.dispatchAction({ type: "hideTip" });
+    const ro = new ResizeObserver(() => {
+      if (!node.offsetWidth || !node.offsetHeight) hideTip();
+      c.resize();
+    });
+    ro.observe(node);
+    node.addEventListener("pointerleave", hideTip);
     return () => {
+      node.removeEventListener("pointerleave", hideTip);
       ro.disconnect();
       c.dispose();
       setChart(null);

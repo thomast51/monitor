@@ -9,7 +9,7 @@
 import { kindColor, type ConflictCell } from "../lib/conflict";
 import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
-import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, Color, type Object3D } from "three";
+import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, Color, type Object3D, type PerspectiveCamera } from "three";
 import type { AppStore } from "../state/store";
 import { BY_ISO, FEATURES, type CountryFeature } from "../lib/countries";
 import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, THEME, VERMILION, type Scale } from "../lib/color";
@@ -34,7 +34,9 @@ const materials = new Map<string, MeshBasicMaterial>();
 export const mat = (color: string) => {
   let m = materials.get(color);
   if (!m) {
-    m = new MeshBasicMaterial({ color, side: DoubleSide });
+    // Pushed back a little in depth: the border lines drawn at the same
+    // height always win, instead of flickering against the fill.
+    m = new MeshBasicMaterial({ color, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     materials.set(color, m);
   }
   return m;
@@ -220,7 +222,26 @@ function createEngine(): Engine {
   let hoverArc: Arc | null = null;
   const altCache = new WeakMap<Arc, number>();
 
-  const globe = new Globe(el, { rendererConfig: { antialias: true } });
+  const globe = new Globe(el, { rendererConfig: { antialias: true, powerPreference: "high-performance", precision: "highp" } });
+  globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
+
+  /** The depth range follows the camera: near a tenth of the way to the
+   *  surface, far just past the globe's back. The default (0.05 to 125,000)
+   *  leaves too little depth precision at the globe, and borders flicker. */
+  function fitDepth() {
+    const cam = globe.camera() as PerspectiveCamera;
+    const r = globe.getGlobeRadius();
+    const dist = cam.position.length();
+    const near = Math.max(0.05, (dist - r * 1.05) * 0.1);
+    const far = dist + r * 1.1;
+    if (Math.abs(cam.near - near) / near < 0.02 && Math.abs(cam.far - far) / far < 0.02) return;
+    cam.near = near;
+    cam.far = far;
+    cam.updateProjectionMatrix();
+  }
+  // Every frame, before the matrices are used (the camera also moves in
+  // tweens and synced views, not only through the controls).
+  globe.scene().onBeforeRender = fitDepth;
   const arrows = createArrows(globe);
   const e = { store: null as AppStore | null, camSync: false };
 
