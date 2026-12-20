@@ -1001,7 +1001,8 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .year-slider .year-now { font: 600 13px var(--mono); width: 56px; flex: none; }
 .year-slider .link { flex: none; }
 .year-note { margin: 2px 0 0; min-height: 1.4em; font: italic 11.5px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.year-slider .chip { font-size: 11px; padding: 2px 0; width: 30px; flex: none; text-align: center; }
+.year-slider .chip { font-size: 11px; padding: 2px 8px; flex: none; }
+.year-slider .play-button { padding: 2px 0; width: 30px; text-align: center; }
 .swatch-pipes { background: linear-gradient(90deg, #4A3423 33%, #2F5F8A 33% 66%, #3F7D3A 66%); }
 :root[data-theme="night"] .swatch-pipes { background: linear-gradient(90deg, #D9A441 33%, #6CB2D6 33% 66%, #8BD17C 66%); }
 .pipe-table td { vertical-align: top; }

@@ -560,7 +560,7 @@ function YearSlider({ hs, year, onYear }: { hs: string; year: number | null; onY
     <div className="year-slider-wrap">
     <div className="year-slider">
       <button
-        className={`chip${playing ? " on" : ""}`}
+        className={`chip play-button${playing ? " on" : ""}`}
         onClick={() => {
           if (playing) return setPlaying(false);
           if (year == null || year === hist.years[hist.years.length - 1]) onYear(hist.years[0]);
