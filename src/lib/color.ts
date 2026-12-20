@@ -12,7 +12,7 @@ interface Palette {
 const DAY: Palette = {
   ink: "#161513", paper: "#F2ECE1", paper2: "#E8E0D0", graphite: "#5E5A52", rule: "#CFC6B4",
   vermilion: "#C8361E", up: "#2F6B4F",
-  noData: "#DCD3C1", ocean: "#D6DDD8", stroke: "rgba(22,21,19,0.55)", side: "#8E877A",
+  noData: "#DCD3C1", ocean: "#D6DDD8", stroke: "rgba(22,21,19,0.75)", side: "#8E877A",
   /** Light → dark, paper to ink-teal. */
   seq: ["#EAE0C8", "#D2D5BA", "#AFC3AC", "#83AA9E", "#598B89", "#356A71", "#1C4752"],
   /** Light → deep red, for metrics where more is worse (inflation, debt…). */

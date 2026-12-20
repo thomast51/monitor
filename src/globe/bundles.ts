@@ -43,9 +43,19 @@ export interface LineBundle {
   ends: Float32Array;
 }
 
+/** Sets a line material from any CSS colour, rgba() opacity included. */
+export function setLineColor(mat: LineBasicMaterial, css: string) {
+  const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/.exec(css);
+  const a = m && m[4] != null ? Number(m[4]) : 1;
+  mat.color.set(m ? `rgb(${m[1]}, ${m[2]}, ${m[3]})` : css);
+  mat.opacity = a;
+  mat.transparent = a < 1;
+  mat.depthWrite = a >= 1;
+}
+
 /** One LineSegments for many polylines at one altitude. Long legs are split
  *  so they follow the globe's curve instead of cutting under it. */
-export function lineBundle(R: number, lines: Pt[][], alt: number, color: string, opacity: number): LineBundle {
+export function lineBundle(R: number, lines: Pt[][], alt: number, color: string): LineBundle {
   const pos: number[] = [];
   const own: number[] = [];
   const ends: number[] = [];
@@ -74,7 +84,8 @@ export function lineBundle(R: number, lines: Pt[][], alt: number, color: string,
   const geo = new BufferGeometry();
   geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
   geo.computeBoundingSphere();
-  const mat = new LineBasicMaterial({ color: new Color(color), transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
+  const mat = new LineBasicMaterial();
+  setLineColor(mat, color);
   const obj = new LineSegments(geo, mat);
   obj.raycast = () => {}; // hovered by position, not by the library
   obj.matrixAutoUpdate = false;

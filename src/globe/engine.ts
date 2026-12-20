@@ -9,8 +9,8 @@
 import { kindColor, type ConflictCell } from "../lib/conflict";
 import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
-import { DoubleSide, MeshBasicMaterial, Color, Raycaster, Sphere, Vector2, Vector3, type Mesh, type Object3D, type PerspectiveCamera } from "three";
-import { discAt, discBundle, disposeObj, lineBundle, nearestLine, angDeg, type Disc, type LineBundle } from "./bundles";
+import { DoubleSide, LineBasicMaterial, MeshBasicMaterial, Color, Raycaster, Sphere, Vector2, Vector3, type Mesh, type Object3D, type PerspectiveCamera } from "three";
+import { discAt, discBundle, disposeObj, lineBundle, nearestLine, angDeg, setLineColor, type Disc, type LineBundle } from "./bundles";
 import type { AppStore } from "../state/store";
 import { BY_ISO, FEATURES, type CountryFeature } from "../lib/countries";
 import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, THEME, VERMILION, type Scale } from "../lib/color";
@@ -715,10 +715,7 @@ function createEngine(): Engine {
       if (cables) disposeObj(cables.bundle.obj);
       cables = null;
       if (list.length) {
-        const st = pathStyle("cable");
-        const m = /rgba?\(([^)]+)\)/.exec(st.color);
-        const [r, g, b, a] = m ? m[1].split(",").map(Number) : [47, 95, 138, 0.5];
-        const bundle = lineBundle(R, list.map((p) => p.points as [number, number][]), overlayAlt(), `rgb(${r},${g},${b})`, a ?? 1);
+        const bundle = lineBundle(R, list.map((p) => p.points as [number, number][]), overlayAlt(), pathStyle("cable").color);
         globe.scene().add(bundle.obj);
         cables = { bundle, names: list.map((p) => p.name) };
       }
@@ -752,7 +749,6 @@ function createEngine(): Engine {
     }),
     BASE_ALT,
     STROKE,
-    1,
   );
   globe.scene().add(borders.obj);
 
@@ -979,6 +975,9 @@ function createEngine(): Engine {
       refresh();
       applyArrows();
       globe.pathColor(globe.pathColor());
+      // The merged layers are not redrawn by the library: recolour them here.
+      setLineColor(borders.obj.material as LineBasicMaterial, STROKE);
+      if (cables) setLineColor(cables.bundle.obj.material as LineBasicMaterial, pathStyle("cable").color);
       globe.ringColor(globe.ringColor());
       refreshArcs();
       detail3d.applyTheme();
