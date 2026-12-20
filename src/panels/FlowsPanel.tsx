@@ -2,6 +2,7 @@
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import { useStore, type FlowsTab, useStoreApi } from "../state/store";
+import { CountrySearch } from "../components/CountrySearch";
 import { useCommodity, useTrade } from "../lib/flowHooks";
 import { CHAPTER, CHOKEPOINTS, COMMODITIES, FLOW_COLORS, LAYERS, PRODUCTS, chapterName, productHistory, productLabel, type ProductHistory, routeProducts, type Partners, type Products, type Route } from "../lib/flows";
 import { useConflict, useProduct } from "../globe/layers";
@@ -195,13 +196,33 @@ function TradeView() {
         }
       : null,
   );
-  if (!focus) return <p className="pad muted">Select a country on the globe to see its main trade partners.</p>;
-  if (loading) return <Loader label={`Asking UN Comtrade for ${countryName(focus)}'s trade…`} />;
-  if (error) return <p className="err pad">{error}</p>;
+  if (!focus)
+    return (
+      <div className="pad">
+        <p className="muted">Find a country, or click one on a linked globe, to see its main trade partners.</p>
+        <CountrySearch className="empty-search" />
+      </div>
+    );
+  const search = <CountrySearch className="inline-search" placeholder="Another country…" />;
+  if (loading)
+    return (
+      <div className="pad">
+        {search}
+        <Loader label={`Asking UN Comtrade for ${countryName(focus)}'s trade…`} />
+      </div>
+    );
+  if (error)
+    return (
+      <div className="pad">
+        {search}
+        <p className="err">{error}</p>
+      </div>
+    );
   if (!data) return null;
   return (
     <div className="flows-body">
       <p className="flows-note">
+        {search}
         <b>{countryName(focus)}</b>: all goods, by partner, as reported by {countryName(focus)}. UN Comtrade.
       </p>
       {route && route.reporter === focus && <RouteCard route={route} />}

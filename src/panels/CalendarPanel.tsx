@@ -3,6 +3,7 @@
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import { useStore, useStoreApi } from "../state/store";
+import { SymbolSearch } from "../components/SymbolSearch";
 import { markets } from "../lib/api";
 import { worldApi, type CalEvent } from "../lib/worldMarkets";
 import { openPanel } from "../workspace/dock";
@@ -112,6 +113,7 @@ export function CalendarPanel() {
   return (
     <div className="panel calendar">
       <div className="toolbar">
+        <SymbolSearch className="toolbar-search" placeholder="Add a stock…" onPick={(h) => store.getState().addFavourite(h.symbol, h.name || h.symbol)} />
         <div className="seg">
           {FILTERS.map((f) => (
             <button key={f.key} className={filter === f.key ? "on" : ""} onClick={() => setFilter(f.key)}>

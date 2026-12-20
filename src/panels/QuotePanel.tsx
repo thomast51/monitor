@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore, useStoreApi } from "../state/store";
+import { SymbolSearch } from "../components/SymbolSearch";
 import { changeOf, markets, type MarketNews, type Profile, type QuoteMeta } from "../lib/api";
 import { fmtBig, fmtPct, fmtPrice } from "../lib/markets";
 import { countryName, resolveCountry } from "../lib/countries";
@@ -87,6 +88,7 @@ export function QuotePanel() {
   return (
     <div className="panel quote">
       <header className="quote-head">
+        <SymbolSearch className="corner-search" placeholder="Another ticker…" onPick={(h) => store.getState().setSymbol(h.symbol)} />
         <div className="kicker">
           {symbol}
           {meta && <> · {meta.exchange}</>}

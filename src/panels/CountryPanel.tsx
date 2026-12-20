@@ -6,7 +6,8 @@ import { useStore, useStoreApi } from "../state/store";
 import { useIndicator, useIndicators } from "../lib/hooks";
 import { api, latest, type CountryEvent, type IndicatorData, type Notes } from "../lib/api";
 import { BY_ISO, GROUPS, countryName, wikiTitle } from "../lib/countries";
-import { METRICS, PROFILE_CODES, metricByCode } from "../lib/metrics";
+import { PROFILE_CODES, metricByCode } from "../lib/metrics";
+import { MetricSelect } from "../components/MetricSelect";
 import { fmtAxis, fmtValue } from "../lib/format";
 import { GRAPHITE, INK, VERMILION } from "../lib/color";
 import { EChart } from "../charts/EChart";
@@ -15,13 +16,6 @@ import { CountryDossier } from "./CountryDossier";
 import { hasInstance, openPanel } from "../workspace/dock";
 import { CountrySearch } from "../components/CountrySearch";
 import { useScopeId } from "../state/store";
-
-/** Statistics by group, for the chart's picker. */
-const METRIC_GROUPS = (() => {
-  const out = new Map<string, typeof METRICS>();
-  for (const m of METRICS) out.set(m.group, [...(out.get(m.group) ?? []), m]);
-  return [...out.entries()];
-})();
 
 /** Rank of a country among all countries for an indicator's latest values. */
 function rankOf(d: IndicatorData, iso: string): [number, number] | null {
@@ -288,22 +282,7 @@ export function CountryPanel() {
 
       <section className="country-chart">
         <div className="section-title chart-head">
-          <select
-            className="chart-metric-select"
-            value={metricCode}
-            onChange={(e) => store.getState().setMetric(e.target.value)}
-            title="Choose the statistic (a linked globe maps it too)"
-          >
-            {METRIC_GROUPS.map(([g, ms]) => (
-              <optgroup key={g} label={g}>
-                {ms.map((m) => (
-                  <option key={m.code} value={m.code}>
-                    {m.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <MetricSelect className="chart-metric-select" />
           <span className="muted">· vs world median</span>
         </div>
         {chart ? <EChart option={chart} className="chart chart-md" /> : <div className="chart chart-md"><Loader label={`Loading ${metric?.label ?? "data"}…`} /></div>}

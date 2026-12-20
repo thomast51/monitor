@@ -4,7 +4,18 @@ import { useState } from "react";
 import { useStoreApi } from "../state/store";
 import { countryName, searchCountries } from "../lib/countries";
 
-export function CountrySearch({ autoFocus }: { autoFocus?: boolean }) {
+export function CountrySearch({
+  autoFocus,
+  onPick,
+  placeholder = "Find a country…",
+  className,
+}: {
+  autoFocus?: boolean;
+  /** What a pick does; by default the tab's country becomes it (selected, focused, flown to). */
+  onPick?: (iso: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
   const store = useStoreApi();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -12,19 +23,22 @@ export function CountrySearch({ autoFocus }: { autoFocus?: boolean }) {
   const hits = searchCountries(q, 8);
 
   const pick = (iso: string) => {
-    const s = store.getState();
-    s.setSelection([iso]);
-    s.setFocus(iso);
-    s.flyTo(iso);
+    if (onPick) onPick(iso);
+    else {
+      const s = store.getState();
+      s.setSelection([iso]);
+      s.setFocus(iso);
+      s.flyTo(iso);
+    }
     setQ("");
     setOpen(false);
   };
 
   return (
-    <div className="country-search" onPointerDown={(e) => e.stopPropagation()}>
+    <div className={"country-search" + (className ? " " + className : "")} onPointerDown={(e) => e.stopPropagation()}>
       <input
         type="search"
-        placeholder="Find a country…"
+        placeholder={placeholder}
         value={q}
         autoFocus={autoFocus}
         spellCheck={false}

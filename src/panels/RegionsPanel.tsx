@@ -4,6 +4,7 @@ import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { useStore, useStoreApi } from "../state/store";
+import { CountrySearch } from "../components/CountrySearch";
 import { useRegionView } from "../lib/regionHooks";
 import { levelLabel, REGION_METRICS, regionMetric, type RegionMetric } from "../lib/regions";
 import { countryName } from "../lib/countries";
@@ -137,7 +138,8 @@ export function RegionsPanel() {
     return (
       <div className="panel empty" ref={rootRef}>
         <p className="empty-title">No country selected</p>
-        <p>Click a country on the globe to see its regions.</p>
+        <p>Find a country, or click one on a linked globe, to see its regions.</p>
+        <CountrySearch className="empty-search" />
       </div>
     );
   }
@@ -147,6 +149,7 @@ export function RegionsPanel() {
   return (
     <div className="panel regions" ref={rootRef}>
       <header className="regions-head">
+        <CountrySearch placeholder="Another country…" />
         <div className="kicker">Regions · {focus}</div>
         <h1>{countryName(focus)}</h1>
         <div className="regions-controls">

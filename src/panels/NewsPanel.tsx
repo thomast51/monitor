@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCsv } from "../lib/csvExport";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useStore, type NewsCategory, useStoreApi } from "../state/store";
+import { CountrySearch } from "../components/CountrySearch";
 import { api, type NewsFeed } from "../lib/api";
 import { countryName, newsTerms } from "../lib/countries";
 import { fmtAgo } from "../lib/format";
@@ -88,12 +89,24 @@ export function NewsPanel() {
         <button onClick={load} disabled={loading}>{loading ? "Loading…" : "Refresh"}</button>
       </div>
 
-      {filterIsos.length > 0 && (
-        <div className="news-filter">
-          Filtered to <b>{filterIsos.map((i) => countryName(i)).join(", ")}</b>
-          {selection.length > 6 && <span className="muted"> (first 6 of {selection.length})</span>}
-        </div>
-      )}
+      <div className="toolbar tab-countries">
+        <CountrySearch
+          placeholder="Follow a country…"
+          onPick={(iso) => {
+            const s = store.getState();
+            s.select(iso, "add");
+            s.setNewsFollowSelection(true);
+          }}
+        />
+        {follow &&
+          filterIsos.map((iso) => (
+            <span key={iso} className="chip" title="Stop following" onClick={() => store.getState().select(iso, "toggle")}>
+              {countryName(iso)} ×
+            </span>
+          ))}
+        {follow && selection.length > 6 && <span className="muted"> (first 6 of {selection.length})</span>}
+        {!follow && <span className="muted small-note">Showing every country</span>}
+      </div>
 
       <div className="scroll">
         {error && <p className="err pad">{error}</p>}

@@ -1084,3 +1084,24 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 }
 .chart-metric-select:hover, .chart-metric-select:focus { border-bottom-color: var(--ink); outline: none; }
 .chart-metric-select option, .chart-metric-select optgroup { font: 13px var(--sans); text-transform: none; letter-spacing: 0; color: var(--ink); background: var(--paper); }
+
+/* In-tab pickers: every tab can choose what it shows on its own. */
+.toolbar-metric { max-width: 260px; font-weight: 600; }
+.tab-countries { flex-wrap: wrap; row-gap: 4px; }
+.tab-countries .country-search, .toolbar-search { width: 190px; flex: 0 0 auto; }
+.tab-countries .chip { cursor: pointer; }
+.vs-pickers { gap: 8px; }
+.vs-pickers .vs-pick { flex: 1 1 0; min-width: 120px; max-width: 240px; }
+.empty-search { width: min(280px, 90%); margin: 10px auto; text-align: left; }
+.pad > .empty-search { margin: 10px 0; }
+.flows-note .inline-search { float: right; width: min(190px, 45%); margin: 0 0 6px 10px; }
+.pad > .inline-search { width: min(190px, 60%); margin-bottom: 10px; }
+.regions-head, .quote-head { position: relative; }
+.regions-head > .country-search, .quote-head > .corner-search { position: absolute; top: 10px; right: 14px; width: min(190px, 42%); z-index: 5; }
+.regions-head > .kicker, .quote-head > .kicker { padding-right: min(200px, 44%); }
+.corner-search .addbox-hits, .toolbar-search .addbox-hits { min-width: 280px; }
+.corner-search input, .toolbar-search input { box-sizing: border-box; font: 12px var(--sans); padding: 3px 7px; }
+.corner-search .addbox-hits { left: auto; right: 0; }
+.regions-head > .kicker, .quote-head > .kicker { min-height: 26px; display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.vs-pickers { margin-bottom: 6px; }
+.quote-head > .kicker { min-height: 32px; }

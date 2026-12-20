@@ -6,11 +6,16 @@ import { useStore, useStoreApi } from "../state/store";
 import { useIndicator } from "../lib/hooks";
 import { latest } from "../lib/api";
 import { countryName } from "../lib/countries";
-import { METRICS, metricByCode } from "../lib/metrics";
+import { metricByCode } from "../lib/metrics";
+
+const QUICK = ["G7", "G20", "EU", "BRICS", "ASEAN", "OPEC"];
 import { fmtAxis, fmtValue } from "../lib/format";
 import { SERIES } from "../lib/color";
 import { EChart } from "../charts/EChart";
 import { Loader } from "../components/Loader";
+import { MetricSelect } from "../components/MetricSelect";
+import { CountrySearch } from "../components/CountrySearch";
+import { GROUPS } from "../lib/countries";
 
 export function ComparePanel() {
   const store = useStoreApi();
@@ -18,7 +23,7 @@ export function ComparePanel() {
   const metricCode = useStore((s) => s.metric);
   const type = useStore((s) => s.compareType);
   const range = useStore((s) => s.range);
-  const { setCompareType, setRange, setMetric, select } = store.getState();
+  const { setCompareType, setRange, select, setSelection } = store.getState();
   const metric = metricByCode(metricCode);
   const { data, loading, error } = useIndicator(metricCode);
 
@@ -112,13 +117,7 @@ export function ComparePanel() {
   return (
     <div className="panel compare">
       <div className="toolbar">
-        <select value={metricCode} onChange={(e) => setMetric(e.target.value)}>
-          {METRICS.map((m) => (
-            <option key={m.code} value={m.code}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+        <MetricSelect className="toolbar-metric" />
         <div className="seg">
           <button className={type === "line" ? "on" : ""} onClick={() => setCompareType("line")}>Line</button>
           <button className={type === "bar" ? "on" : ""} onClick={() => setCompareType("bar")}>Bar</button>
@@ -135,12 +134,27 @@ export function ComparePanel() {
         )}
       </div>
 
+      <div className="toolbar tab-countries">
+        <CountrySearch placeholder="Add a country…" onPick={(iso) => select(iso, "add")} />
+        {QUICK.map((g) => (
+          <button key={g} className="chip muted" title={GROUPS[g]?.label} onClick={() => setSelection(GROUPS[g].members)}>
+            {g}
+          </button>
+        ))}
+        {selection.length > 0 && (
+          <button className="chip muted" onClick={() => setSelection([])}>
+            Clear
+          </button>
+        )}
+        {selection.length > 0 && <span className="muted small-note">Ctrl+click a row to remove it</span>}
+      </div>
+
       {loading && <Loader overlay label={`Loading ${metric?.label ?? "data"} from the World Bank…`} />}
       {!selection.length ? (
         <div className="empty">
           <p className="empty-title">Nothing to compare yet</p>
           <p>
-            <kbd>Ctrl</kbd>+click countries on the globe, lasso them (hold <kbd>Alt</kbd> and drag), or type a group such as{" "}
+            Add countries above or pick a group, <kbd>Ctrl</kbd>+click countries on the globe, lasso them (hold <kbd>Alt</kbd> and drag), or type a group such as{" "}
             <code>SEL G7</code> in the command bar.
           </p>
         </div>

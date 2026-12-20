@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useCsv } from "../lib/csvExport";
 import { useStore, useStoreApi } from "../state/store";
-import { changeOf, markets, type SearchHit, type WatchQuote } from "../lib/api";
+import { changeOf, markets, type WatchQuote } from "../lib/api";
+import { SymbolSearch } from "../components/SymbolSearch";
 import { fmtPct, fmtPrice } from "../lib/markets";
 import { openPanel } from "../workspace/dock";
 import { Loader } from "../components/Loader";
@@ -27,47 +28,15 @@ export function Sparkline({ values, base, w = 72, h = 20 }: { values: number[]; 
 
 function AddBox() {
   const store = useStoreApi();
-  const [q, setQ] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
-  const timer = useRef<number>(0);
-  const { addFavourite, setSymbol } = store.getState();
-
-  useEffect(() => {
-    window.clearTimeout(timer.current);
-    if (q.trim().length < 1) return setHits([]);
-    timer.current = window.setTimeout(() => {
-      markets.search(q.trim()).then((r) => setHits(r.quotes.slice(0, 8)), () => setHits([]));
-    }, 250);
-  }, [q]);
-
-  const pick = (h: SearchHit) => {
-    addFavourite(h.symbol, h.name || h.symbol);
-    setSymbol(h.symbol);
-    setQ("");
-    setHits([]);
-  };
-
   return (
-    <div className="addbox">
-      <input
-        placeholder="Add a ticker or company…"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && hits[0]) pick(hits[0]);
-          if (e.key === "Escape") setQ("");
-        }}
-      />
-      {hits.length > 0 && (
-        <ul className="addbox-hits">
-          {hits.map((h) => (
-            <li key={h.symbol} onMouseDown={() => pick(h)}>
-              <b>{h.symbol}</b> <span>{h.name}</span> <i>{h.kind} · {h.exchange}</i>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <SymbolSearch
+      placeholder="Add a ticker or company…"
+      onPick={(h) => {
+        const { addFavourite, setSymbol } = store.getState();
+        addFavourite(h.symbol, h.name || h.symbol);
+        setSymbol(h.symbol);
+      }}
+    />
   );
 }
 

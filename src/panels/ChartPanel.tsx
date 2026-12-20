@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCsv } from "../lib/csvExport";
 import { dispose, init, type Chart, type DeepPartial, type KLineData, type Styles } from "klinecharts";
 import { useStore, useStoreApi } from "../state/store";
+import { SymbolSearch } from "../components/SymbolSearch";
 import { changeOf, markets, type QuoteMeta } from "../lib/api";
 import { RANGES, fmtPct, fmtPrice } from "../lib/markets";
 import { Loader } from "../components/Loader";
@@ -345,6 +346,7 @@ export function ChartPanel() {
         </div>
       </div>
       <div className="toolbar">
+        <SymbolSearch className="toolbar-search" placeholder="Ticker…" onPick={(h) => store.getState().setSymbol(h.symbol)} />
         <div className="seg">
           {RANGES.map((r) => (
             <button key={r.key} className={r.key === range.key ? "on" : ""} onClick={() => setChartRange(r.key)}>

@@ -15,6 +15,7 @@ import { SERIES } from "../lib/color";
 import { openPanel } from "../workspace/dock";
 import { useCsv } from "../lib/csvExport";
 import { Loader } from "../components/Loader";
+import { CountrySearch } from "../components/CountrySearch";
 
 const CODES = [
   "SP.POP.TOTL", "NY.GDP.MKTP.CD", "NY.GDP.PCAP.CD", "NY.GDP.MKTP.KD.ZG", "FP.CPI.TOTL.ZG", "SL.UEM.TOTL.ZS",
@@ -86,12 +87,28 @@ export function VersusPanel() {
       : null,
   );
 
+  // Either side can be changed here; the pair is the first two of the selection.
+  const setSide = (side: 0 | 1, iso: string) => {
+    const cur: (string | null)[] = [a ?? null, b ?? null];
+    cur[side] = iso;
+    if (cur[1 - side] === iso) cur[1 - side] = null;
+    store.getState().setSelection(cur.filter(Boolean) as string[]);
+  };
+  const pickers = (
+    <div className="toolbar vs-pickers">
+      <CountrySearch className="vs-pick" placeholder={a ? `${countryName(a)} · change…` : "First country…"} onPick={(iso) => setSide(0, iso)} />
+      <span className="muted">vs</span>
+      <CountrySearch className="vs-pick" placeholder={b ? `${countryName(b)} · change…` : "Second country…"} onPick={(iso) => setSide(a ? 1 : 0, iso)} />
+    </div>
+  );
+
   if (!a || !b)
     return (
       <div className="panel versus">
+        {pickers}
         <p className="pad muted">
-          Select two countries to compare them head to head: Ctrl+click a second country on the globe, or type <code>VS FRA DEU</code> in the
-          command bar.
+          Pick two countries above to compare them head to head. You can also Ctrl+click a second country on a linked globe, or type{" "}
+          <code>VS FRA DEU</code> in the command bar.
         </p>
       </div>
     );
@@ -114,6 +131,7 @@ export function VersusPanel() {
 
   return (
     <div className="panel versus scroll">
+      {pickers}
       <header className="vs-head">
         <h2>
           <span style={{ borderColor: colA }}>{countryName(a)}</span>

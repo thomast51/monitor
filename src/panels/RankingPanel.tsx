@@ -8,6 +8,7 @@ import { fmtValue } from "../lib/format";
 import { makeScale, scaleKind } from "../lib/color";
 import { Loader } from "../components/Loader";
 import { useCsv } from "../lib/csvExport";
+import { MetricSelect } from "../components/MetricSelect";
 
 export function RankingPanel() {
   const store = useStoreApi();
@@ -45,7 +46,7 @@ export function RankingPanel() {
   return (
     <div className="panel ranking">
       <div className="toolbar">
-        <span className="toolbar-title">{metric?.label}</span>
+        <MetricSelect className="toolbar-metric" />
         <input className="filter" placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <button onClick={() => setAsc(!asc)}>{asc ? "Lowest first" : "Highest first"}</button>
         {error && <span className="err">{error}</span>}

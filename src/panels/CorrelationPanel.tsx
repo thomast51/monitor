@@ -3,7 +3,8 @@
 import { useCsv } from "../lib/csvExport";
 import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
-import { useStore } from "../state/store";
+import { useStore, useStoreApi } from "../state/store";
+import { SymbolSearch } from "../components/SymbolSearch";
 import { markets, type ChartData } from "../lib/api";
 import * as C from "../lib/color";
 import { EChart } from "../charts/EChart";
@@ -55,6 +56,7 @@ function pearson(x: number[], y: number[]) {
 }
 
 export function CorrelationPanel() {
+  const store = useStoreApi();
   const watchlist = useStore((s) => s.watchlist);
   const symbols = watchlist.map((w) => w.symbol);
   const key = symbols.join(",");
@@ -202,6 +204,7 @@ export function CorrelationPanel() {
   return (
     <div className="panel correlation">
       <div className="toolbar">
+        <SymbolSearch className="toolbar-search" placeholder="Add a ticker…" onPick={(h) => store.getState().addFavourite(h.symbol, h.name || h.symbol)} />
         <div className="seg">
           {WINDOWS.map((w) => (
             <button key={w.key} className={win === w.key ? "on" : ""} onClick={() => setWin(w.key)}>
