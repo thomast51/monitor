@@ -552,8 +552,12 @@ function YearSlider({ hs, year, onYear }: { hs: string; year: number | null; onY
       </div>
     );
   const most = Math.max(...Object.values(hist.reporting));
-  const partial = year != null && (hist.reporting[year] ?? 0) < most * 0.85;
+  // The year on screen ("Latest" is the newest year); its note sits on a line
+  // of its own that keeps its height, so the slider never moves under the cursor.
+  const shown = year ?? hist.years[hist.years.length - 1];
+  const partial = (hist.reporting[shown] ?? 0) < most * 0.85;
   return (
+    <div className="year-slider-wrap">
     <div className="year-slider">
       <button
         className={`chip${playing ? " on" : ""}`}
@@ -574,12 +578,13 @@ function YearSlider({ hs, year, onYear }: { hs: string; year: number | null; onY
         onChange={(e) => (setPlaying(false), onYear(hist.years[Number(e.target.value)]))}
       />
       <b className="year-now">{year ?? "Latest"}</b>
-      {year != null && (
-        <button className="link" onClick={() => (setPlaying(false), onYear(null))}>
-          Latest
-        </button>
-      )}
-      {partial && <span className="muted" title="Countries report late: recent years fill in over the following year">· partial: {hist.reporting[year]} of ~{most} countries reported</span>}
+      <button className="link" style={{ visibility: year != null ? "visible" : "hidden" }} onClick={() => (setPlaying(false), onYear(null))}>
+        Latest
+      </button>
+    </div>
+    <p className="year-note muted" title={partial ? "Countries report late: recent years fill in over the following year" : undefined}>
+      {partial ? `${shown}: partial, ${hist.reporting[shown]} of ~${most} countries reported so far` : `${shown}: ${hist.reporting[shown] ?? 0} countries reported`}
+    </p>
     </div>
   );
 }

@@ -995,10 +995,13 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .standing-note { font: italic 12px/1.4 var(--serif); color: rgba(var(--ink-rgb), .7); margin: 4px 0 6px; }
 .standing-table .bar-col i { background: var(--vermilion); }
 .standing-src { font: 10.5px var(--mono); color: rgba(var(--ink-rgb), .55); margin: 4px 0 0; }
-.year-slider { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 12px var(--serif); flex-wrap: wrap; }
-.year-slider input[type="range"] { flex: 1; min-width: 140px; max-width: 360px; accent-color: #7B3FB8; }
-.year-slider .year-now { font: 600 13px var(--mono); min-width: 52px; }
-.year-slider .chip { font-size: 11px; padding: 2px 8px; }
+.year-slider-wrap { margin: 0 0 8px; }
+.year-slider { display: flex; align-items: center; gap: 8px; font: 12px var(--serif); }
+.year-slider input[type="range"] { flex: 1 1 auto; min-width: 100px; max-width: 360px; accent-color: #7B3FB8; }
+.year-slider .year-now { font: 600 13px var(--mono); width: 56px; flex: none; }
+.year-slider .link { flex: none; }
+.year-note { margin: 2px 0 0; min-height: 1.4em; font: italic 11.5px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.year-slider .chip { font-size: 11px; padding: 2px 0; width: 30px; flex: none; text-align: center; }
 .swatch-pipes { background: linear-gradient(90deg, #4A3423 33%, #2F5F8A 33% 66%, #3F7D3A 66%); }
 :root[data-theme="night"] .swatch-pipes { background: linear-gradient(90deg, #D9A441 33%, #6CB2D6 33% 66%, #8BD17C 66%); }
 .pipe-table td { vertical-align: top; }
