@@ -161,6 +161,7 @@ export function createArrows(g: GlobeInstance): Arrows {
   function set(arcs: ArrowArc[]) {
     if (!group) {
       group = new Group();
+      group.userData.live = true; // animated every frame: never frozen
       group.renderOrder = 3;
       g.scene().add(group);
     }

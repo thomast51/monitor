@@ -264,8 +264,12 @@ function createEngine(): Engine {
   function freezeStatic() {
     const walk = (o: Object3D) => {
       const t = (o as { __globeObjType?: string }).__globeObjType;
-      if (t === "ring" || t === "html" || (o as { isCSS2DObject?: boolean }).isCSS2DObject) return;
-      if (o.matrixAutoUpdate && !(o as { isScene?: boolean }).isScene) {
+      if (t === "ring" || t === "html" || o.userData.live || (o as { isCSS2DObject?: boolean }).isCSS2DObject) return;
+      // Only drawable leaves: their local transform never changes once made.
+      // Containers keep updating, so a transform applied to a whole layer
+      // (or to the globe) still reaches everything inside it.
+      const leaf = (o as { isMesh?: boolean }).isMesh || (o as { isLine?: boolean }).isLine;
+      if (leaf && o.matrixAutoUpdate) {
         o.updateMatrix();
         o.matrixAutoUpdate = false;
         if ((o as { isLineSegments?: boolean }).isLineSegments) o.raycast = () => {};
