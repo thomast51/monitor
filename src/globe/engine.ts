@@ -9,7 +9,8 @@
 import { kindColor, type ConflictCell } from "../lib/conflict";
 import { PORTS, type Port } from "../lib/ports";
 import Globe, { type GlobeInstance } from "globe.gl";
-import { CircleGeometry, DoubleSide, Mesh, MeshBasicMaterial, Color, type Object3D, type PerspectiveCamera } from "three";
+import { DoubleSide, MeshBasicMaterial, Color, Raycaster, Sphere, Vector2, Vector3, type Mesh, type Object3D, type PerspectiveCamera } from "three";
+import { discAt, discBundle, disposeObj, lineBundle, nearestLine, angDeg, type Disc, type LineBundle } from "./bundles";
 import type { AppStore } from "../state/store";
 import { BY_ISO, FEATURES, type CountryFeature } from "../lib/countries";
 import { FLOW, makeScale, NO_DATA, OCEAN, PAPER, SIDE, STROKE, THEME, VERMILION, type Scale } from "../lib/color";
@@ -49,17 +50,10 @@ export interface RegionFeature {
   geometry: { type: "MultiPolygon"; coordinates: [number, number][][][] };
   properties: { region: true; iso3: string; idx: number; name: string; code: string | null };
 }
-/** Conflict discs: one flat circle geometry, scaled per cell. */
-const DISC = new CircleGeometry(1, 24);
-const discMats = new Map<number, MeshBasicMaterial>();
-const discMat = (kind: number) => {
-  let m = discMats.get(kind);
-  if (!m) discMats.set(kind, (m = new MeshBasicMaterial({ color: kindColor(kind), transparent: true, opacity: 0.78, side: DoubleSide, depthWrite: false })));
-  return m;
-};
-/** Disc radius in degrees of arc. */
 const discDeg = (c: ConflictCell) => Math.min(2.2, 0.12 + 0.07 * Math.sqrt(c.deaths + c.events));
 
+/** A material that is never drawn (three.js skips invisible materials). */
+const HIDDEN = new MeshBasicMaterial({ visible: false });
 const isRegion = (d: object): d is RegionFeature => !!(d as RegionFeature).properties?.region;
 
 /** A selected country's drop shadow (zoomed in): it seems to float above the map. */
@@ -225,6 +219,20 @@ function createEngine(): Engine {
   const globe = new Globe(el, { rendererConfig: { antialias: true, powerPreference: "high-performance", precision: "highp" } });
   globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 3));
 
+  // globe.gl raycasts the whole scene for hover every 50 ms, even with the
+  // pointer elsewhere: only do it while the pointer is over this globe.
+  // (Capture phase: on before the library reads the pointer position.)
+  let hoverOn = true;
+  const setHover = (on: boolean) => {
+    if (on === hoverOn) return;
+    hoverOn = on;
+    globe.enablePointerInteraction(on);
+  };
+  el.addEventListener("pointermove", () => setHover(true), { capture: true, passive: true });
+  el.addEventListener("pointerdown", () => setHover(true), { capture: true, passive: true });
+  el.addEventListener("pointerleave", () => setHover(false));
+  setHover(false);
+
   /** The depth range follows the camera: near a tenth of the way to the
    *  surface, far just past the globe's back. The default (0.05 to 125,000)
    *  leaves too little depth precision at the globe, and borders flicker. */
@@ -241,7 +249,31 @@ function createEngine(): Engine {
   }
   // Every frame, before the matrices are used (the camera also moves in
   // tweens and synced views, not only through the controls).
-  globe.scene().onBeforeRender = fitDepth;
+  globe.scene().onBeforeRender = () => {
+    fitDepth();
+    if (++frame % 15 === 0) freezeStatic();
+  };
+  let frame = 0;
+
+  /** Almost nothing on the globe moves once drawn, yet three.js recomputes
+   *  every object's matrix every frame (8,000+ objects with all layers on).
+   *  Static objects are frozen as they appear: their matrix is computed once.
+   *  Rings (animated) and HTML labels (moved on update) keep updating; the
+   *  discs, the one layer moved by this code, update their own matrix.
+   *  Lines nobody hovers (country borders) also leave the hover raycast. */
+  function freezeStatic() {
+    const walk = (o: Object3D) => {
+      const t = (o as { __globeObjType?: string }).__globeObjType;
+      if (t === "ring" || t === "html" || (o as { isCSS2DObject?: boolean }).isCSS2DObject) return;
+      if (o.matrixAutoUpdate && !(o as { isScene?: boolean }).isScene) {
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;
+        if ((o as { isLineSegments?: boolean }).isLineSegments) o.raycast = () => {};
+      }
+      for (const c of o.children) walk(c);
+    };
+    walk(globe.scene());
+  }
   const arrows = createArrows(globe);
   const e = { store: null as AppStore | null, camSync: false };
 
@@ -312,8 +344,8 @@ function createEngine(): Engine {
     hoverArc = null;
     globe.arcsData(flowState.arcs);
     applyArrows();
-    globe.pathsData([...flowState.paths, ...selOutline]);
-    globe.customLayerData(flowState.points);
+    applyPaths();
+    updateDiscs();
     const chokes = flowState.choke ? CHOKEPOINTS : [];
     const hotRings: FlowRing[] = flowState.hot.flatMap((h) => {
       const c = CHOKEPOINTS.find((x) => x.id === h.id);
@@ -368,6 +400,15 @@ function createEngine(): Engine {
 
   /** Hides labels on the far side of the globe. Done here rather than with
    *  globe.gl's visibility modifier, which only runs after the camera moves. */
+  let visQueued = false;
+  function queueLabelVisibility() {
+    if (visQueued) return;
+    visQueued = true;
+    queueMicrotask(() => {
+      visQueued = false;
+      updateLabelVisibility();
+    });
+  }
   function updateLabelVisibility() {
     if (!labelEls.size) return;
     const pov = globe.pointOfView();
@@ -598,15 +639,6 @@ function createEngine(): Engine {
       .pathDashAnimateTime((d: object) => pathStyle((d as PathLine).kind).time)
       .pathTransitionDuration(0)
       .pathLabel((d: object) => `<div class="globe-tip">${(d as PathLine).tip ?? `<div class="tip-name">${(d as PathLine).name}</div>`}</div>`)
-      // Conflict events: flat discs, area by deaths, coloured by kind.
-      // (flat discs floating at the overlay height, above lifted countries)
-      .customThreeObject((d: object) => {
-        const m = new Mesh(DISC, discMat((d as ConflictCell).kind));
-        m.renderOrder = 2;
-        return m;
-      })
-      .customThreeObjectUpdate((obj: Object3D, d: object) => placeDisc(obj, d as ConflictCell))
-      .customLayerLabel((d: object) => `<div class="globe-tip">${(d as ConflictCell).tip}</div>`)
       .ringLat("lat")
       .ringLng("lng")
       .ringColor((d: object) => {
@@ -624,7 +656,8 @@ function createEngine(): Engine {
         (d as DetailLabel).detail ? detailElement(d as DetailLabel) : "teu" in d ? portLabel(d as Port) : chokeLabel(d as Chokepoint),
       )
       .htmlTransitionDuration(0)
-      .htmlElementVisibilityModifier(() => updateLabelVisibility());
+      // Called once per label on every camera move: coalesced into one pass.
+      .htmlElementVisibilityModifier(queueLabelVisibility);
     globe.controls().addEventListener("change", () => {
       updateLabelVisibility();
       scheduleDetail();
@@ -658,16 +691,130 @@ function createEngine(): Engine {
     return closeView ? BASE_ALT + 0.003 : 0.0295;
   }
   /** Re-reads the overlay heights (after zooming across the close-view line). */
-  function placeDisc(obj: Object3D, c: ConflictCell) {
-    const p = globe.getCoords(c.lat, c.lng, overlayAlt() + 0.0005);
-    obj.position.set(p.x, p.y, p.z);
-    obj.lookAt(0, 0, 0);
-    obj.scale.setScalar(((discDeg(c) * Math.PI) / 180) * globe.getGlobeRadius());
-  }
   function applyOverlayAlt() {
-    globe.customThreeObjectUpdate((obj: Object3D, d: object) => placeDisc(obj, d as ConflictCell)).ringAltitude(() => overlayAlt() + 0.001);
-    globe.pathsData([...flowState.paths, ...selOutline]);
+    globe.ringAltitude(() => overlayAlt() + 0.001);
+    cableKey = null;
+    discKey = null;
+    applyPaths();
+    updateDiscs();
   }
+
+  // ---------- Merged layers (one draw call each; see bundles.ts) ----------
+  const R = globe.getGlobeRadius();
+  /** Cables: ~2,000 segments as one object. Other paths stay separate. */
+  let cables: { bundle: LineBundle; names: string[] } | null = null;
+  let cableKey: PathLine[] | null = null;
+  function applyPaths() {
+    const list = flowState.paths.filter((p) => p.kind === "cable");
+    if (list.length !== (cables?.names.length ?? 0) || (list.length && list[0] !== cableKey?.[0])) cableKey = null;
+    if (cableKey == null) {
+      if (cables) disposeObj(cables.bundle.obj);
+      cables = null;
+      if (list.length) {
+        const st = pathStyle("cable");
+        const m = /rgba?\(([^)]+)\)/.exec(st.color);
+        const [r, g, b, a] = m ? m[1].split(",").map(Number) : [47, 95, 138, 0.5];
+        const bundle = lineBundle(R, list.map((p) => p.points as [number, number][]), overlayAlt(), `rgb(${r},${g},${b})`, a ?? 1);
+        globe.scene().add(bundle.obj);
+        cables = { bundle, names: list.map((p) => p.name) };
+      }
+      cableKey = list;
+    }
+    globe.pathsData([...flowState.paths.filter((p) => p.kind !== "cable"), ...selOutline]);
+  }
+
+  /** Conflict discs: one mesh for all. */
+  let discs: { obj: Mesh; list: Disc[]; cells: ConflictCell[] } | null = null;
+  let discKey: ConflictCell[] | null = null;
+  function updateDiscs() {
+    if (flowState.points === discKey) return;
+    discKey = flowState.points;
+    if (discs) disposeObj(discs.obj);
+    discs = null;
+    if (!flowState.points.length) return;
+    const list = flowState.points.map((c) => ({ lat: c.lat, lng: c.lng, deg: discDeg(c), color: kindColor(c.kind) }));
+    const obj = discBundle(R, list, overlayAlt() + 0.0005, 0.78);
+    globe.scene().add(obj);
+    discs = { obj, list, cells: flowState.points };
+  }
+
+  /** Country borders: one object at the map's height (fills sit just under). */
+  const borders = lineBundle(
+    R,
+    FEATURES.flatMap((f) => {
+      const g = f.geometry;
+      const polys = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+      return polys.flatMap((poly) => poly.map((ring) => ring as [number, number][]));
+    }),
+    BASE_ALT,
+    STROKE,
+    1,
+  );
+  globe.scene().add(borders.obj);
+
+  // Hover for the merged layers: the point under the pointer, by geometry.
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  const hit = new Vector3();
+  const tipEl = document.createElement("div");
+  tipEl.className = "bundle-tip";
+  tipEl.hidden = true;
+  el.appendChild(tipEl);
+  let hoverQueued = false;
+  let lastPointer: { x: number; y: number } | null = null;
+  function geoAt(x: number, y: number): { lat: number; lng: number } | null {
+    const r = el.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, globe.camera());
+    if (!ray.ray.intersectSphere(new Sphere(new Vector3(), R * (1 + overlayAlt())), hit)) return null;
+    const lat = 90 - (Math.acos(hit.y / hit.length()) * 180) / Math.PI;
+    const lng = ((90 - (Math.atan2(hit.z, hit.x) * 180) / Math.PI + 540) % 360) - 180;
+    return { lat, lng };
+  }
+  function bundleHover() {
+    hoverQueued = false;
+    const p = lastPointer;
+    let html = "";
+    if (p && (discs || cables)) {
+      const at = geoAt(p.x, p.y);
+      if (at && discs) {
+        const i = discAt(discs.list, at.lat, at.lng);
+        if (i >= 0) html = discs.cells[i].tip;
+      }
+      if (at && !html && cables) {
+        const near = geoAt(p.x + 5, p.y);
+        const tol = near ? angDeg(at.lat, at.lng, near.lat, near.lng) : 0.5;
+        const i = nearestLine(cables.bundle, at.lat, at.lng, tol);
+        if (i >= 0) html = `<div class="tip-name">${cables.names[i]}</div><div class="tip-metric">Undersea cable</div>`;
+      }
+    }
+    const libTip = el.querySelector<HTMLElement>(".float-tooltip-kap");
+    if (!html) {
+      tipEl.hidden = true;
+      if (libTip) libTip.style.visibility = "";
+      return;
+    }
+    const r = el.getBoundingClientRect();
+    tipEl.innerHTML = `<div class="globe-tip">${html}</div>`;
+    tipEl.hidden = false;
+    const w = tipEl.offsetWidth;
+    const left = p!.x - r.left + 14;
+    tipEl.style.left = `${left + w > r.width ? p!.x - r.left - w - 14 : left}px`;
+    tipEl.style.top = `${p!.y - r.top + 14}px`;
+    if (libTip) libTip.style.visibility = "hidden";
+  }
+  el.addEventListener("pointermove", (ev) => {
+    if (!discs && !cables) return;
+    lastPointer = { x: ev.clientX, y: ev.clientY };
+    if (!hoverQueued) {
+      hoverQueued = true;
+      requestAnimationFrame(bundleHover);
+    }
+  }, { passive: true });
+  el.addEventListener("pointerleave", () => {
+    lastPointer = null;
+    tipEl.hidden = true;
+  });
 
   /** A thick outline around selected countries, on top of their lifted
    *  shape: the selection stays visible on any map and at any zoom. */
@@ -694,7 +841,7 @@ function createEngine(): Engine {
 
   function refresh() {
     const L = live;
-    if (updateSelOutline()) globe.pathsData([...flowState.paths, ...selOutline]);
+    if (updateSelOutline()) applyPaths();
     updateShadows();
     const iso = (d: object) => (d as CountryFeature).properties.iso3;
     globe
@@ -708,8 +855,14 @@ function createEngine(): Engine {
         if (closeView && i && L.selection.includes(i)) return mat(new Color(c).lerp(new Color(VERMILION), 0.3).getStyle());
         return mat(c);
       })
-      .polygonSideMaterial((d: object) => (isShadow(d) ? shadowMat() : mat(!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE)))
-      .polygonStrokeColor((d: object) => (isShadow(d) ? "rgba(0,0,0,0)" : !isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : STROKE))
+      // Side walls only on raised countries (selected, hovered): on the flat
+      // map they are a sliver nobody sees, and cost a draw call each.
+      .polygonSideMaterial((d: object) => {
+        if (isShadow(d) || (!isRegion(d) && !L.selection.includes(iso(d) ?? "") && iso(d) !== L.hover)) return HIDDEN;
+        return mat(!isRegion(d) && L.selection.includes(iso(d) ?? "") ? VERMILION : SIDE);
+      })
+      // Country borders are one merged object (see bundles); regions keep theirs.
+      .polygonStrokeColor((d: object) => (isRegion(d) ? STROKE : false))
       .polygonAltitude((d: object) => {
         if (isShadow(d)) return BASE_ALT + 0.0003 + 0.0002 * d.properties.layer;
         if (isRegion(d)) return d.properties.idx === L.hoverRegion ? BASE_ALT + 0.006 : BASE_ALT + 0.001;

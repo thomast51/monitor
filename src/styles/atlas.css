@@ -1073,3 +1073,4 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
   border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 .layer-toggle:not(.on) .swatch { opacity: 0.45; }
+.bundle-tip { position: absolute; z-index: 2147483001; pointer-events: none; }
