@@ -1048,22 +1048,24 @@ body.dragging-country, body.dragging-country * { cursor: grabbing !important; }
 .flows-tabs button:hover { background: none; color: var(--ink); }
 .flows-tabs button.on { background: none; color: var(--ink); border-bottom-color: var(--vermilion); }
 .globe-layers {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; padding: 6px 10px 7px; flex: none;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 18px;
+  padding: 9px 12px 11px; flex: none;
   background: rgba(var(--ink-rgb, 20, 19, 17), 0.035); border-bottom: 1px solid var(--rule);
 }
 :root[data-theme="night"] .globe-layers { background: rgba(255, 255, 255, 0.035); }
-.globe-layers-title { display: inline-flex; align-items: baseline; gap: 6px; font: italic 12px var(--serif); color: var(--graphite); margin-right: 2px; }
-.globe-layers-title .link-button { font: 500 10px var(--cond); text-transform: uppercase; letter-spacing: 0.06em; color: var(--vermilion); background: none; border: 0; padding: 0; cursor: pointer; }
+.globe-layers-title { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; font: italic 13.5px var(--serif); color: var(--graphite); margin-bottom: 2px; }
+.globe-layers-title .link-button { font: 600 10.5px var(--cond); text-transform: uppercase; letter-spacing: 0.07em; color: var(--vermilion); background: none; border: 0; padding: 0; cursor: pointer; }
 .layer-toggle {
-  display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 2px 0; cursor: pointer;
-  font: 500 10.5px var(--cond); letter-spacing: 0.04em; color: var(--graphite);
+  display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 4px 2px; cursor: pointer; text-align: left;
+  font: 500 12.5px var(--cond); letter-spacing: 0.04em; text-transform: uppercase; color: var(--graphite); white-space: nowrap;
 }
-.layer-toggle .swatch { margin-right: 0; }
+.layer-toggle .swatch { margin-right: 0; flex: none; }
 .globe-layers .layer-toggle:hover, .globe-layers .layer-toggle.on { background: none; color: var(--ink); border: 0; }
-.layer-box { width: 11px; height: 11px; border: 1.25px solid var(--graphite); flex: none; position: relative; }
+.layer-box { width: 14px; height: 14px; border: 1.5px solid var(--graphite); flex: none; position: relative; }
+.layer-toggle:hover .layer-box { border-color: var(--ink); }
 .layer-toggle.on .layer-box { background: var(--ink); border-color: var(--ink); }
 .layer-toggle.on .layer-box::after {
-  content: ""; position: absolute; left: 3px; top: 0.5px; width: 3px; height: 6px;
-  border: solid var(--paper); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 8px;
+  border: solid var(--paper); border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 .layer-toggle:not(.on) .swatch { opacity: 0.45; }
